@@ -1,0 +1,2 @@
+nsbot-darwin-arm64/bin/nsbot filter=lfs diff=lfs merge=lfs -text
+resources/bundled-nsbot/darwin-arm64/nsbot filter=lfs diff=lfs merge=lfs -text
