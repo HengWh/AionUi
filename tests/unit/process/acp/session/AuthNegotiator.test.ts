@@ -57,6 +57,17 @@ describe('AuthNegotiator', () => {
     expect(data.methods).toHaveLength(1);
   });
 
+  it('buildAuthRequiredData filters to onlyMethodId when configured', () => {
+    const neg = new AuthNegotiator('custom', { onlyMethodId: 'LOGIN_WITH_NUTSTORE' });
+    const data = neg.buildAuthRequiredData([
+      envVarMethod({ id: 'env' }),
+      terminalMethod(),
+      { id: 'LOGIN_WITH_NUTSTORE', name: 'Log in with Nutstore' } as AuthMethod,
+    ]);
+    expect(data.methods).toHaveLength(1);
+    expect(data.methods[0].id).toBe('LOGIN_WITH_NUTSTORE');
+  });
+
   // ─── Credential Management ──────────────────────────────────
 
   it('mergeCredentials stores and retrieves credentials', () => {
@@ -123,6 +134,18 @@ describe('AuthNegotiator', () => {
     await neg.authenticate(protocol, [terminalMethod(), agentMethod()]);
 
     expect(protocol.authenticate).not.toHaveBeenCalled();
+  });
+
+  it('authenticate uses configured onlyMethodId even when method is non-env_var', async () => {
+    const neg = new AuthNegotiator('custom', { onlyMethodId: 'LOGIN_WITH_NUTSTORE' });
+    const protocol = { authenticate: vi.fn().mockResolvedValue(undefined) };
+
+    await neg.authenticate(protocol, [
+      envVarMethod({ id: 'env' }),
+      { id: 'LOGIN_WITH_NUTSTORE', name: 'Log in with Nutstore' } as AuthMethod,
+    ]);
+
+    expect(protocol.authenticate).toHaveBeenCalledWith('LOGIN_WITH_NUTSTORE');
   });
 
   it('authenticate throws AUTH_REQUIRED when protocol.authenticate rejects', async () => {

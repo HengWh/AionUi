@@ -15,7 +15,8 @@ export { hasNativeSkillSupport };
 import { existsSync } from 'fs';
 import fs from 'fs/promises';
 import path from 'path';
-import { getSkillsDir, getBuiltinSkillsCopyDir, getAutoSkillsDir, getSystemDir } from './initStorage';
+import { getPlatformServices } from '@/common/platform';
+import { getSkillsDir, getBuiltinSkillsCopyDir, getAutoSkillsDir } from './initStorage';
 import { computeOpenClawIdentityHash } from './openclawUtils';
 
 /**
@@ -147,8 +148,11 @@ const buildWorkspaceWidthFiles = async (
   const customWorkspace = providedCustomWorkspace !== undefined ? providedCustomWorkspace : !!workspace;
 
   if (!workspace) {
-    const tempPath = getSystemDir().workDir;
-    workspace = path.join(tempPath, defaultWorkspaceName);
+    const homeDir = getPlatformServices().paths.getHomeDir();
+    // Default non-custom workspaces to Documents across platforms.
+    // On localized systems, "Documents" is still the canonical path segment.
+    const defaultWorkspaceRoot = path.join(homeDir, 'Documents');
+    workspace = path.join(defaultWorkspaceRoot, defaultWorkspaceName);
     await fs.mkdir(workspace, { recursive: true });
   } else {
     // 规范化路径：去除末尾斜杠，解析为绝对路径

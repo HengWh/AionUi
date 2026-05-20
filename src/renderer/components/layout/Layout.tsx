@@ -5,7 +5,6 @@
  */
 
 import { ipcBridge } from '@/common';
-import { TEAM_MODE_ENABLED } from '@/common/config/constants';
 import { ConfigStorage, type ICssTheme } from '@/common/config/storage';
 import PwaPullToRefresh from '@/renderer/components/layout/PwaPullToRefresh';
 import Titlebar from '@/renderer/components/layout/Titlebar';
@@ -101,8 +100,7 @@ const Layout: React.FC<{
   const navigate = useNavigate();
   useConversationShortcuts({ navigate });
   const location = useLocation();
-  const workspaceAvailable =
-    location.pathname.startsWith('/conversation/') || (TEAM_MODE_ENABLED && location.pathname.startsWith('/team/'));
+  const workspaceAvailable = location.pathname.startsWith('/conversation/');
   const collapsedRef = useRef(collapsed);
   const lastCssRef = useRef('');
   const lastUiCssUpdateAtRef = useRef(0);
@@ -302,10 +300,9 @@ const Layout: React.FC<{
       void navigate(`/conversation/${event.detail.conversationId}`);
     };
 
-    // Open about dialog when requested from tray / 托盘请求打开关于对话框
+    // Open system settings when requested from tray / 托盘请求打开系统设置
     const handleOpenAbout = () => {
-      // Navigate to settings/about page / 导航到设置/关于页面
-      void navigate('/settings/about');
+      void navigate('/settings/system');
     };
 
     // Handle pause all tasks request from tray / 托盘请求暂停所有任务
@@ -319,10 +316,10 @@ const Layout: React.FC<{
     };
 
     // Handle check update request from tray / 托盘请求检查更新
-    // 1. Navigate to about page / 导航到关于页面
+    // 1. Navigate to system settings page / 导航到系统设置页面
     // 2. Trigger update modal check / 触发更新模态框检查
     const handleCheckUpdate = () => {
-      void navigate('/settings/about');
+      void navigate('/settings/system');
       // Trigger update modal after a short delay to ensure page is loaded
       setTimeout(() => {
         window.dispatchEvent(new CustomEvent('aionui-open-update-modal', { detail: { source: 'tray' } }));

@@ -7,6 +7,7 @@
 import { useDragUpload } from '@/renderer/hooks/file/useDragUpload';
 import { usePasteService } from '@/renderer/hooks/file/usePasteService';
 import { allSupportedExts, type FileMetadata } from '@/renderer/services/FileService';
+import { ipcBridge } from '@/common';
 import { measureCaretTop, scrollCaretToLastLine } from '../utils/caretUtils';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -17,6 +18,8 @@ export type GuidInputResult = {
   setFiles: React.Dispatch<React.SetStateAction<string[]>>;
   dir: string;
   setDir: React.Dispatch<React.SetStateAction<string>>;
+  defaultWorkspaceDir: string;
+  resetDirToDefault: () => void;
   isInputFocused: boolean;
   loading: boolean;
   setLoading: React.Dispatch<React.SetStateAction<boolean>>;
@@ -41,15 +44,51 @@ export const useGuidInput = ({ locationState }: UseGuidInputOptions): GuidInputR
   const [input, setInput] = useState('');
   const [files, setFiles] = useState<string[]>([]);
   const [dir, setDir] = useState<string>('');
+  const [defaultWorkspaceDir, setDefaultWorkspaceDir] = useState('');
   const [isInputFocused, setIsInputFocused] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Read workspace from location.state (passed from tabs add button)
+  const resolveDocumentsPathFromHome = useCallback((homePath: string): string => {
+    if (!homePath) return '';
+    const normalizedHome = homePath.replace(/[\\/]+$/, '');
+    return normalizedHome.includes('\\') ? `${normalizedHome}\\Documents` : `${normalizedHome}/Documents`;
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    ipcBridge.application.getPath
+      .invoke({ name: 'home' })
+      .then((homePath) => {
+        if (cancelled) return;
+        const documentsPath = resolveDocumentsPathFromHome(homePath || '');
+        if (!documentsPath) return;
+        setDefaultWorkspaceDir(documentsPath);
+      })
+      .catch((error) => {
+        console.error('[useGuidInput] Failed to resolve default documents path:', error);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [resolveDocumentsPathFromHome]);
+
+  // Read workspace from location.state (passed from tabs add button),
+  // otherwise fall back to default documents path.
   useEffect(() => {
     if (locationState?.workspace) {
       setDir(locationState.workspace);
+      return;
     }
-  }, [locationState]);
+    if (defaultWorkspaceDir) {
+      setDir((prev) => prev || defaultWorkspaceDir);
+    }
+  }, [defaultWorkspaceDir, locationState]);
+
+  const resetDirToDefault = useCallback(() => {
+    setDir(defaultWorkspaceDir);
+  }, [defaultWorkspaceDir]);
 
   // Handle pasted files (append mode to support multiple pastes)
   const handleFilesPasted = useCallback((pastedFiles: FileMetadata[]) => {
@@ -114,6 +153,8 @@ export const useGuidInput = ({ locationState }: UseGuidInputOptions): GuidInputR
     setFiles,
     dir,
     setDir,
+    defaultWorkspaceDir,
+    resetDirToDefault,
     isInputFocused,
     loading,
     setLoading,

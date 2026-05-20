@@ -90,4 +90,33 @@ describe('buildAgentConversationParams', () => {
       }),
     });
   });
+
+  it('keeps customAgentId for preset ACP params', () => {
+    const params = buildAgentConversationParams({
+      backend: 'custom',
+      name: 'Preset NSBot',
+      workspace: '/workspace',
+      model: {} as any,
+      customAgentId: 'nsbot',
+      isPreset: true,
+      presetAgentType: 'custom',
+      presetResources: {
+        rules: 'PRESET CONTEXT',
+      },
+    });
+
+    expect(params).toEqual({
+      type: 'acp',
+      name: 'Preset NSBot',
+      model: {},
+      extra: expect.objectContaining({
+        workspace: '/workspace',
+        customWorkspace: true,
+        backend: 'custom',
+        customAgentId: 'nsbot',
+        presetAssistantId: 'nsbot',
+        presetContext: 'PRESET CONTEXT',
+      }),
+    });
+  });
 });

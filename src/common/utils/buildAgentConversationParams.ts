@@ -88,6 +88,9 @@ export function buildAgentConversationParams(input: BuildAgentConversationInput)
       extra.presetContext = presetResources?.rules;
       if (type === 'acp') {
         extra.backend = effectivePresetType as AcpBackend;
+        if (customAgentId) {
+          extra.customAgentId = customAgentId;
+        }
       }
     }
   } else if (type === 'remote') {

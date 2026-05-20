@@ -16,6 +16,7 @@ import { useCallback, useRef } from 'react';
 import { type TFunction } from 'i18next';
 import type { NavigateFunction } from 'react-router-dom';
 import type { AcpBackend, AvailableAgent, EffectiveAgentInfo } from '../types';
+import { NSBOT_BACKEND, NSBOT_CUSTOM_AGENT_ID, NSBOT_ONLY_MODE } from '@/common/config/nsbot';
 
 export type GuidSendDeps = {
   // Input state
@@ -133,7 +134,11 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
     const finalEffectiveAgentType = effectiveAgentType;
 
     // Gemini path
-    if (!selectedAgent || selectedAgent === 'gemini' || (isPreset && finalEffectiveAgentType === 'gemini')) {
+    if (
+      !selectedAgent ||
+      selectedAgent === 'gemini' ||
+      (isPreset && finalEffectiveAgentType === 'gemini' && !NSBOT_ONLY_MODE)
+    ) {
       // The placeholder only makes sense while Google Auth is active — otherwise
       // it fabricates a logged-out auth type and the chat page fails to load.
       if (!currentModel && !isGoogleAuth) {
@@ -319,7 +324,7 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
     }
 
     // Aionrs path (direct selection or preset assistant with aionrs as main agent)
-    if (selectedAgent === 'aionrs' || (isPreset && finalEffectiveAgentType === 'aionrs')) {
+    if (selectedAgent === 'aionrs' || (isPreset && finalEffectiveAgentType === 'aionrs' && !NSBOT_ONLY_MODE)) {
       if (!currentModel) {
         Message.warning(t('conversation.noModelConfigured'));
         return;
@@ -375,16 +380,18 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
       // was unavailable and got switched (e.g. claude → gemini).  For non-preset
       // agents (including extension-contributed ACP adapters with backend='custom'),
       // we must keep the original selectedAgent so the correct backend/cliPath is used.
-      const agentTypeChanged = isPreset && selectedAgent !== finalEffectiveAgentType;
+      const forcedPresetAgentType = NSBOT_ONLY_MODE && isPreset ? NSBOT_BACKEND : finalEffectiveAgentType;
+      const agentTypeChanged = isPreset && selectedAgent !== forcedPresetAgentType;
       const acpBackend: string | undefined = agentTypeChanged
-        ? finalEffectiveAgentType
+        ? forcedPresetAgentType
         : isPreset
-          ? finalEffectiveAgentType
+          ? forcedPresetAgentType
           : selectedAgent;
 
       const acpAgentInfo = agentTypeChanged
         ? findAgentByKey(acpBackend as string)
         : agentInfo || findAgentByKey(selectedAgentKey);
+      const forcedCustomAgentId = NSBOT_ONLY_MODE && isPreset ? NSBOT_CUSTOM_AGENT_ID : acpAgentInfo?.customAgentId;
 
       if (!acpAgentInfo && !isPreset) {
         console.warn(`${acpBackend} CLI not found, but proceeding to let conversation panel handle it.`);
@@ -398,10 +405,10 @@ export const useGuidSend = (deps: GuidSendDeps): GuidSendResult => {
         workspace: finalWorkspace,
         model: currentModel!,
         cliPath: acpAgentInfo?.cliPath,
-        customAgentId: acpAgentInfo?.customAgentId,
+        customAgentId: forcedCustomAgentId,
         customWorkspace: isCustomWorkspace,
         isPreset,
-        presetAgentType: finalEffectiveAgentType,
+        presetAgentType: forcedPresetAgentType,
         presetResources: isPreset
           ? {
               rules: presetRules,

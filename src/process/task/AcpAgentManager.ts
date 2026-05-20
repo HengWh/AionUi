@@ -44,6 +44,8 @@ import { prepareFirstMessageWithSkillsIndex } from '@process/task/agentUtils';
 import { shouldInjectTeamGuideMcp } from '@process/team/prompts/teamGuideCapability.ts';
 import { extractTextFromMessage, processCronInMessage } from './MessageMiddleware';
 import { ConversationTurnCompletionService } from './ConversationTurnCompletionService';
+import { isNsbotCustomAgent } from '@/common/config/nsbot';
+import { getNsbotLaunchConfig } from '@process/agent/nsbotResolver';
 
 interface AcpAgentManagerData {
   workspace?: string;
@@ -469,17 +471,36 @@ ${collectedResponses.join('\n')}`;
 
   /**
    * Resolve CLI config for a custom agent backend.
-   * Looks up assistants config by UUID, falling back to extension-contributed adapters.
+   * Resolves NSBot built-in config first, then acp.customAgents,
+   * with assistants as a compatibility fallback.
    */
   private async resolveCustomAgentCliConfig(data: AcpAgentManagerData): Promise<{
     cliPath?: string;
     customArgs?: string[];
     customEnv?: Record<string, string>;
   }> {
-    const customAgents = await ProcessConfig.get('assistants');
+    if (isNsbotCustomAgent(data.customAgentId)) {
+      const nsbotConfig = getNsbotLaunchConfig();
+      if (!nsbotConfig) {
+        throw new Error('NSBot binary not found. Please ensure NSBot is bundled or available on PATH.');
+      }
+      return {
+        cliPath: nsbotConfig.cliPath,
+        customArgs: nsbotConfig.acpArgs,
+        customEnv: nsbotConfig.env,
+      };
+    }
+
+    const customAgents = await ProcessConfig.get('acp.customAgents');
     let customAgentConfig: CustomAgentLaunchConfig | undefined = customAgents?.find(
       (agent) => agent.id === data.customAgentId
     );
+
+    // Compatibility fallback: historical custom agent records in assistants.
+    if (!customAgentConfig) {
+      const assistants = await ProcessConfig.get('assistants');
+      customAgentConfig = assistants?.find((agent) => agent.id === data.customAgentId);
+    }
 
     // Fallback: extension adapter (customAgentId format: ext:{extensionName}:{adapterId})
     if (!customAgentConfig && data.customAgentId!.startsWith('ext:')) {

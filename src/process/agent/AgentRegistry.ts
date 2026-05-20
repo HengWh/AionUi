@@ -5,6 +5,7 @@
  */
 
 import { acpDetector } from '@process/agent/acp/AcpDetector';
+import { NSBOT_AGENT_NAME, NSBOT_BACKEND, NSBOT_CUSTOM_AGENT_ID, NSBOT_ONLY_MODE } from '@/common/config/nsbot';
 import type {
   AcpDetectedAgent,
   AionrsDetectedAgent,
@@ -16,6 +17,7 @@ import type {
 } from '@/common/types/detectedAgent';
 import { isAgentKind } from '@/common/types/detectedAgent';
 import type { RemoteAgentConfig } from '@process/agent/remote/types';
+import { getNsbotLaunchConfig } from '@process/agent/nsbotResolver';
 
 /**
  * Central registry for ALL detected execution engines.
@@ -24,14 +26,12 @@ import type { RemoteAgentConfig } from '@process/agent/remote/types';
  * `getDetectedAgents()` API consumed by IPC bridges.
  *
  * Sources:
- *   - Gemini       — always present (no CLI detection)
+ *   - NSBot        — built-in custom ACP agent (NSBot-only mode)
  *   - ACP builtin  — CLI agents on PATH (claude, qwen, codex, …)
  *   - ACP extension — contributed by hub extensions
  *   - Remote       — user-configured WebSocket agents (from DB)
- *   - Aionrs       — always present (Rust binary, availability resolved at runtime)
- *   - OpenClaw GW  — detected via `openclaw` CLI on PATH
- *   - Nanobot      — detected via `nanobot` CLI on PATH
- *   - Custom ACP   — user-defined ACP CLIs from ConfigStorage 'assistants'
+ *   - Aionrs/Gemini/OpenClaw/Nanobot/custom ACP — retained for compatibility
+ *     in non-NSBot-only mode.
  *
  * Preset assistants (prompt-only presets with no CLI binary) are NOT
  * execution engines — they live in the configuration layer and reference
@@ -48,6 +48,20 @@ class AgentRegistry {
   private remoteAgents: RemoteDetectedAgent[] = [];
   private otherAgents: DetectedAgent[] = [];
   private customAgents: AcpDetectedAgent[] = [];
+
+  private createNsbotAgent(): AcpDetectedAgent {
+    const nsbotConfig = getNsbotLaunchConfig();
+    return {
+      id: `custom:${NSBOT_CUSTOM_AGENT_ID}`,
+      name: NSBOT_AGENT_NAME,
+      kind: 'acp',
+      available: true,
+      backend: NSBOT_BACKEND,
+      cliPath: nsbotConfig?.cliPath,
+      acpArgs: nsbotConfig ? [...nsbotConfig.acpArgs] : undefined,
+      customAgentId: NSBOT_CUSTOM_AGENT_ID,
+    };
+  }
 
   private createGeminiAgent(): GeminiDetectedAgent {
     return {
@@ -148,6 +162,11 @@ class AgentRegistry {
 
   // prettier-ignore
   private merge(): void {
+    if (NSBOT_ONLY_MODE) {
+      this.detectedAgents = [this.createNsbotAgent()];
+      return;
+    }
+
     this.detectedAgents = this.deduplicate([
       this.createAionrsAgent(),
       this.createGeminiAgent(),
@@ -221,6 +240,9 @@ class AgentRegistry {
   }
 
   getDetectedAgents(): DetectedAgent[] {
+    if (NSBOT_ONLY_MODE) {
+      return [this.createNsbotAgent()];
+    }
     return [...this.detectedAgents];
   }
 
@@ -278,7 +300,7 @@ class AgentRegistry {
   }
 
   /**
-   * Refresh custom ACP agents from ConfigStorage 'assistants'.
+   * Refresh custom ACP agents from ConfigStorage 'acp.customAgents'.
    * Called after the user adds/edits/deletes a custom agent in Settings.
    */
   async refreshCustomAgents(): Promise<void> {

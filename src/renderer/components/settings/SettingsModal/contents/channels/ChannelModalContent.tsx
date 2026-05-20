@@ -16,6 +16,7 @@ import { Input, InputNumber, Message, Select, Switch } from '@arco-design/web-re
 import { CheckOne } from '@icon-park/react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NSBOT_AGENT_NAME, NSBOT_BACKEND, NSBOT_CUSTOM_AGENT_ID } from '@/common/config/nsbot';
 import { useSettingsViewMode } from '../../settingsViewContext';
 import ChannelItem from './ChannelItem';
 import type { ChannelConfig } from './types';
@@ -139,7 +140,9 @@ const useChannelModelSelection = (configKey: ChannelModelConfigKey): GeminiModel
               customAgentId?: string;
               name?: string;
             }) || {
-              backend: 'gemini',
+              backend: NSBOT_BACKEND,
+              customAgentId: NSBOT_CUSTOM_AGENT_ID,
+              name: NSBOT_AGENT_NAME,
             },
             model: modelRef,
           })

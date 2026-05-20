@@ -10,6 +10,7 @@ import { ConfigStorage } from '@/common/config/storage';
 import type { AcpBackendConfig } from '@/common/types/acpTypes';
 import { DETECTED_AGENTS_SWR_KEY, fetchDetectedAgents } from '@/renderer/utils/model/agentTypes';
 import type { AvailableAgent } from '@/renderer/utils/model/agentTypes';
+import { NSBOT_ONLY_MODE } from '@/common/config/nsbot';
 
 export type UseConversationAgentsResult = {
   /** Detected execution engines (acp, extension, remote, aionrs, gemini, etc.) */
@@ -66,7 +67,7 @@ export const useConversationAgents = (): UseConversationAgentsResult => {
 
   return {
     cliAgents: cliAgents || [],
-    presetAssistants,
+    presetAssistants: NSBOT_ONLY_MODE ? [] : presetAssistants,
     isLoading: isLoadingAgents || isLoadingPresets,
     refresh,
   };

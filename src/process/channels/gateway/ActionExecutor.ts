@@ -35,6 +35,7 @@ import type { ChannelAgentType, IUnifiedIncomingMessage, IUnifiedOutgoingMessage
 import type { PluginManager } from './PluginManager';
 import { buildChannelConversationExtra, resolveChannelSendProtocol } from '../utils';
 import i18n from '@process/services/i18n';
+import { NSBOT_AGENT_NAME, NSBOT_BACKEND, NSBOT_CUSTOM_AGENT_ID } from '@/common/config/nsbot';
 
 // ==================== Platform-specific Helpers ====================
 
@@ -453,7 +454,7 @@ export class ActionExecutor {
       if (!session || !session.conversationId) {
         const source = platform;
 
-        // Read selected agent for this platform (defaults to Gemini)
+        // Read selected agent for this platform (defaults to NSBot)
         let savedAgent: unknown = undefined;
         try {
           savedAgent = await ProcessConfig.get(
@@ -462,17 +463,22 @@ export class ActionExecutor {
         } catch {
           // ignore
         }
-        const backend = (
+        const savedBackend =
           savedAgent && typeof savedAgent === 'object' && typeof (savedAgent as any).backend === 'string'
-            ? (savedAgent as any).backend
-            : 'gemini'
-        ) as string;
-        const customAgentId =
+            ? ((savedAgent as any).backend as string)
+            : NSBOT_BACKEND;
+        const savedCustomAgentId =
           savedAgent && typeof savedAgent === 'object'
             ? ((savedAgent as any).customAgentId as string | undefined)
-            : undefined;
-        const agentName =
-          savedAgent && typeof savedAgent === 'object' ? ((savedAgent as any).name as string | undefined) : undefined;
+            : NSBOT_CUSTOM_AGENT_ID;
+        const savedAgentName =
+          savedAgent && typeof savedAgent === 'object'
+            ? ((savedAgent as any).name as string | undefined)
+            : NSBOT_AGENT_NAME;
+        const isNsbotSelected = savedBackend === NSBOT_BACKEND && savedCustomAgentId === NSBOT_CUSTOM_AGENT_ID;
+        const backend: string = isNsbotSelected ? savedBackend : NSBOT_BACKEND;
+        const customAgentId = isNsbotSelected ? savedCustomAgentId : NSBOT_CUSTOM_AGENT_ID;
+        const agentName = isNsbotSelected ? savedAgentName : NSBOT_AGENT_NAME;
 
         // Always resolve a provider model (required by ICreateConversationParams typing; ignored by ACP/Codex)
         const model = await getChannelDefaultModel(platform);

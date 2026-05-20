@@ -24,12 +24,12 @@ describe('PanelRoute team entry guard', () => {
     window.location.hash = '#/guid';
   });
 
-  it('does not redirect team routes when team mode is enabled', async () => {
+  it('redirects team routes to guid', async () => {
     window.location.hash = '#/team/team-1';
 
     render(<PanelRoute layout={<LayoutShell />} />);
 
-    expect(window.location.hash).toBe('#/team/team-1');
+    expect(window.location.hash).toBe('#/guid');
   });
 
   it('still renders the guid route normally', async () => {

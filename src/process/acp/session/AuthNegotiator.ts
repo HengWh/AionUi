@@ -4,10 +4,21 @@ import type { AuthMethod } from '@agentclientprotocol/sdk';
 import { AcpError } from '@process/acp/errors/AcpError';
 import type { AuthRequiredData } from '@process/acp/types';
 
+type AuthNegotiatorOptions = {
+  /**
+   * Force a specific auth method id.
+   * When set, only this method is considered and exposed.
+   */
+  onlyMethodId?: string;
+};
+
 export class AuthNegotiator {
   private credentials: Record<string, string> | null = null;
 
-  constructor(private readonly agentBackend: string) {}
+  constructor(
+    private readonly agentBackend: string,
+    private readonly options: AuthNegotiatorOptions = {}
+  ) {}
 
   get hasCredentials(): boolean {
     return this.credentials !== null && Object.keys(this.credentials).length > 0;
@@ -33,7 +44,7 @@ export class AuthNegotiator {
     protocol: { authenticate(methodId: string): Promise<unknown> },
     authMethods?: AuthMethod[]
   ): Promise<void> {
-    const methods = authMethods ?? [];
+    const methods = this.filterAuthMethods(authMethods ?? []);
     if (methods.length === 0) return;
 
     const selected = this.selectAuthMethod(methods);
@@ -60,6 +71,11 @@ export class AuthNegotiator {
    * present in the stored credentials.
    */
   private selectAuthMethod(methods: AuthMethod[]): AuthMethod | null {
+    if (this.options.onlyMethodId) {
+      const matched = methods.find((method) => method.id === this.options.onlyMethodId);
+      return matched ?? null;
+    }
+
     for (const method of methods) {
       if (!('type' in method) || method.type !== 'env_var') continue;
       if (!method.vars || method.vars.length === 0) continue;
@@ -73,7 +89,13 @@ export class AuthNegotiator {
   buildAuthRequiredData(authMethods?: AuthMethod[]): AuthRequiredData {
     return {
       agentBackend: this.agentBackend,
-      methods: authMethods ?? [],
+      methods: this.filterAuthMethods(authMethods ?? []),
     };
+  }
+
+  private filterAuthMethods(methods: AuthMethod[]): AuthMethod[] {
+    const onlyMethodId = this.options.onlyMethodId;
+    if (!onlyMethodId) return methods;
+    return methods.filter((method) => method.id === onlyMethodId);
   }
 }

@@ -47,6 +47,7 @@ import type { ActionHandler, IRegisteredAction } from './types';
 import { SystemActionNames, createErrorResponse, createSuccessResponse } from './types';
 import { GOOGLE_AUTH_PROVIDER_ID } from '@/common/config/constants';
 import { buildChannelConversationExtra } from '../utils';
+import { NSBOT_AGENT_NAME, NSBOT_BACKEND, NSBOT_CUSTOM_AGENT_ID } from '@/common/config/nsbot';
 
 /**
  * Get the default model for Channel assistant (Telegram/Lark)
@@ -268,17 +269,21 @@ export const handleSessionNew: ActionHandler = async (context) => {
   } catch {
     // ignore
   }
-  const backend = (
+  const savedBackend =
     savedAgent && typeof savedAgent === 'object' && typeof (savedAgent as any).backend === 'string'
-      ? (savedAgent as any).backend
-      : 'gemini'
-  ) as string;
-  const customAgentId =
+      ? ((savedAgent as any).backend as string)
+      : NSBOT_BACKEND;
+  const savedCustomAgentId =
     savedAgent && typeof savedAgent === 'object'
       ? ((savedAgent as any).customAgentId as string | undefined)
-      : undefined;
-  const agentName =
-    savedAgent && typeof savedAgent === 'object' ? ((savedAgent as any).name as string | undefined) : undefined;
+      : NSBOT_CUSTOM_AGENT_ID;
+  const savedAgentName =
+    savedAgent && typeof savedAgent === 'object' ? ((savedAgent as any).name as string | undefined) : NSBOT_AGENT_NAME;
+
+  const isNsbotSelected = savedBackend === NSBOT_BACKEND && savedCustomAgentId === NSBOT_CUSTOM_AGENT_ID;
+  const backend: string = isNsbotSelected ? savedBackend : NSBOT_BACKEND;
+  const customAgentId = isNsbotSelected ? savedCustomAgentId : NSBOT_CUSTOM_AGENT_ID;
+  const agentName = isNsbotSelected ? savedAgentName : NSBOT_AGENT_NAME;
 
   // Provider model is required by typing; ACP/Codex will ignore it.
   const model = await getChannelDefaultModel(platform);
@@ -647,7 +652,7 @@ export const handleAgentShow: ActionHandler = async (context) => {
   // Get current agent type from session (scoped by chatId)
   const userId = context.channelUser?.id;
   const session = userId ? sessionManager.getSession(userId, context.chatId) : null;
-  const currentAgent = session?.agentType || 'gemini';
+  const currentAgent = session?.agentType || 'acp';
 
   // Get available agents dynamically
   const availableAgents = getAvailableChannelAgents();
@@ -774,25 +779,11 @@ export const handleAgentSelect: ActionHandler = async (context, params) => {
 function getAgentDisplayName(agentType: ChannelAgentType): string {
   const names: Record<ChannelAgentType, string> = {
     gemini: '🤖 Gemini',
-    acp: '🧠 Claude',
+    acp: `🤖 ${NSBOT_AGENT_NAME}`,
     codex: '⚡ Codex',
     'openclaw-gateway': '🦞 OpenClaw',
   };
   return names[agentType] || agentType;
-}
-
-/**
- * Map backend type to ChannelAgentType
- * Only returns types that are supported by channels
- */
-function backendToChannelAgentType(backend: string): ChannelAgentType | null {
-  const mapping: Record<string, ChannelAgentType> = {
-    gemini: 'gemini',
-    claude: 'acp',
-    codex: 'codex',
-    'openclaw-gateway': 'openclaw-gateway',
-  };
-  return mapping[backend] || null;
 }
 
 /**
@@ -801,6 +792,7 @@ function backendToChannelAgentType(backend: string): ChannelAgentType | null {
 function getAgentEmoji(backend: string): string {
   const emojis: Record<string, string> = {
     gemini: '🤖',
+    custom: '🤖',
     claude: '🧠',
     codex: '⚡',
     'openclaw-gateway': '🦞',
@@ -813,28 +805,13 @@ function getAgentEmoji(backend: string): string {
  * Filters detected agents to only those supported by channels
  */
 function getAvailableChannelAgents(): AgentDisplayInfo[] {
-  const detectedAgents = agentRegistry.getDetectedAgents();
-  const availableAgents: AgentDisplayInfo[] = [];
-  const seenTypes = new Set<ChannelAgentType>();
-
-  // Always include Gemini as it's built-in
-  availableAgents.push({ type: 'gemini', emoji: '🤖', name: 'Gemini' });
-  seenTypes.add('gemini');
-
-  // Add detected ACP agents (claude, codex, etc.)
-  for (const agent of detectedAgents) {
-    const channelType = backendToChannelAgentType(agent.backend);
-    if (channelType && !seenTypes.has(channelType)) {
-      availableAgents.push({
-        type: channelType,
-        emoji: getAgentEmoji(agent.backend),
-        name: agent.name,
-      });
-      seenTypes.add(channelType);
-    }
-  }
-
-  return availableAgents;
+  const nsbotAgent = agentRegistry
+    .getDetectedAgents()
+    .find(
+      (agent) =>
+        agent.backend === NSBOT_BACKEND && 'customAgentId' in agent && agent.customAgentId === NSBOT_CUSTOM_AGENT_ID
+    );
+  return [{ type: 'acp', emoji: getAgentEmoji(NSBOT_BACKEND), name: nsbotAgent?.name || NSBOT_AGENT_NAME }];
 }
 
 /**

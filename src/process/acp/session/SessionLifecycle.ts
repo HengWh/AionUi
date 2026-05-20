@@ -10,6 +10,7 @@ import type { ConfigTracker } from '@process/acp/session/ConfigTracker';
 import { McpConfig } from '@process/acp/session/McpConfig';
 import type { MessageTranslator } from '@process/acp/session/MessageTranslator';
 import type { AgentConfig, ProtocolHandlers, SessionCallbacks, SessionStatus } from '@process/acp/types';
+import { NSBOT_AUTH_METHOD_ID } from '@/common/config/nsbot';
 
 // ─── YOLO mode resolution ──────────────────────────────────────
 
@@ -62,7 +63,11 @@ export class SessionLifecycle {
     private readonly clientFactory: ClientFactory,
     private readonly options: LifecycleOptions
   ) {
-    this.authNegotiator = new AuthNegotiator(host.agentConfig.agentBackend);
+    const forceNsbotNutstoreAuth =
+      host.agentConfig.agentBackend === 'custom' && this.isTruthy(host.agentConfig.env?.LOGIN_WITH_NUTSTORE);
+    this.authNegotiator = new AuthNegotiator(host.agentConfig.agentBackend, {
+      onlyMethodId: forceNsbotNutstoreAuth ? NSBOT_AUTH_METHOD_ID : undefined,
+    });
 
     if (host.agentConfig.authCredentials) {
       this.authNegotiator.mergeCredentials(host.agentConfig.authCredentials);
@@ -133,6 +138,7 @@ export class SessionLifecycle {
   private async establishSession(): Promise<NewSessionResponse | LoadSessionResponse | null> {
     const mcpServers = this.buildMcpServers();
     try {
+      await this.authNegotiator.authenticate(this._client!, this.cachedAuthMethods ?? undefined);
       return this._sessionId
         ? await this.tryLoadOrCreate(mcpServers)
         : await this._client!.createSession({
@@ -181,7 +187,8 @@ export class SessionLifecycle {
     this.host.setStatus('resuming');
     try {
       await this.spawnAndInit();
-      await this.tryLoadOrCreate(this.buildMcpServers());
+      const sessionResult = await this.establishSession();
+      if (!sessionResult) return;
       await this.reassertConfig();
       this.host.setStatus('active');
       this.host.flushPendingPrompt();
@@ -387,5 +394,11 @@ export class SessionLifecycle {
     if (this._client instanceof ProcessAcpClient) {
       this._client.clearBunxCacheIfNeeded();
     }
+  }
+
+  private isTruthy(value: string | undefined): boolean {
+    if (!value) return false;
+    const normalized = value.trim().toLowerCase();
+    return normalized === '1' || normalized === 'true' || normalized === 'yes' || normalized === 'on';
   }
 }

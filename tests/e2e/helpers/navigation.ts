@@ -12,15 +12,12 @@ import { channelItemById, webuiTabByKey } from './selectors';
 export const ROUTES = {
   guid: '#/guid',
   settings: {
-    gemini: '#/settings/gemini',
     model: '#/settings/model',
-    agent: '#/settings/agent',
     assistants: '#/settings/assistants',
     capabilities: '#/settings/capabilities',
     display: '#/settings/display',
     webui: '#/settings/webui',
     system: '#/settings/system',
-    about: '#/settings/about',
   },
   /** Dynamic extension settings tab route */
   extensionSettings: (tabId: string) => `#/settings/ext/${tabId}`,

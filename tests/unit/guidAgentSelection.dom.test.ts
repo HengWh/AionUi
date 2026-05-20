@@ -408,4 +408,38 @@ describe('useGuidAgentSelection – preset agent config resolution', () => {
       { id: 'gpt-5-mini', label: 'GPT-5 Mini' },
     ]);
   });
+
+  it('defaults to custom:nsbot when NSBot is the only available agent', async () => {
+    ipcMock.getAvailableAgents.mockResolvedValue({
+      success: true,
+      data: [{ backend: 'custom', name: 'NSBot', customAgentId: 'nsbot' }],
+    });
+    configStorageMock.get.mockImplementation(async (key: string) => {
+      switch (key) {
+        case 'acp.cachedModels':
+          return {};
+        case 'assistants':
+          return [];
+        case 'guid.lastSelectedAgent':
+          return null;
+        case 'acp.config':
+        case 'gemini.config':
+        case 'gemini.defaultModel':
+        case 'aionrs.config':
+        case 'aionrs.defaultModel':
+          return null;
+        default:
+          return null;
+      }
+    });
+
+    const { result } = renderHook(() => useGuidAgentSelection(hookOptions));
+
+    await waitFor(() => {
+      expect(result.current.availableAgents).toBeDefined();
+    });
+
+    expect(result.current.defaultAgentKey).toBe('custom:nsbot');
+    expect(result.current.selectedAgentKey).toBe('custom:nsbot');
+  });
 });

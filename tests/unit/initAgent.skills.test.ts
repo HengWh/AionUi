@@ -71,12 +71,21 @@ vi.mock('@/common/utils', () => ({
   uuid: vi.fn(() => 'mock-uuid'),
 }));
 
+vi.mock('@/common/platform', () => ({
+  getPlatformServices: vi.fn(() => ({
+    paths: {
+      getHomeDir: () => '/mock/home',
+    },
+  })),
+}));
+
 describe('initAgent — skill support', () => {
   let hasNativeSkillSupport: (agentTypeOrBackend: string | undefined) => boolean;
   let setupAssistantWorkspace: (
     workspace: string,
     options: { agentType?: string; backend?: string; enabledSkills?: string[] }
   ) => Promise<void>;
+  let createAcpAgent: (options: Record<string, unknown>) => Promise<{ extra?: { workspace?: string } }>;
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -85,6 +94,9 @@ describe('initAgent — skill support', () => {
     const mod = await import('@process/utils/initAgent');
     hasNativeSkillSupport = mod.hasNativeSkillSupport;
     setupAssistantWorkspace = mod.setupAssistantWorkspace;
+    createAcpAgent = mod.createAcpAgent as unknown as (options: Record<string, unknown>) => Promise<{
+      extra?: { workspace?: string };
+    }>;
   });
 
   describe('hasNativeSkillSupport', () => {
@@ -324,6 +336,25 @@ describe('initAgent — skill support', () => {
       });
 
       expect(symlinkCalls).toHaveLength(3);
+    });
+  });
+
+  describe('default workspace root', () => {
+    it('uses Documents when no workspace is provided', async () => {
+      const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1234567890);
+
+      const conversation = await createAcpAgent({
+        type: 'acp',
+        extra: {
+          backend: 'claude',
+          defaultFiles: [],
+          customWorkspace: false,
+        },
+      });
+
+      expect(conversation.extra?.workspace).toBe('/mock/home/Documents/claude-temp-1234567890');
+      expect(mkdirCalls).toContain('/mock/home/Documents/claude-temp-1234567890');
+      nowSpy.mockRestore();
     });
   });
 });

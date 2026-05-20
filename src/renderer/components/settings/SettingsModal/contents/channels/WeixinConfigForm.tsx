@@ -14,6 +14,7 @@ import { CheckOne, CloseOne, Copy, Delete, Down, Refresh } from '@icon-park/reac
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { QRCodeSVG } from 'qrcode.react';
+import { NSBOT_AGENT_NAME, NSBOT_BACKEND, NSBOT_CUSTOM_AGENT_ID } from '@/common/config/nsbot';
 
 type LoginState = 'idle' | 'loading_qr' | 'showing_qr' | 'scanned' | 'connected';
 
@@ -79,7 +80,7 @@ const WeixinConfigForm: React.FC<WeixinConfigFormProps> = ({ pluginStatus, model
     backend: string;
     name?: string;
     customAgentId?: string;
-  }>({ backend: 'gemini' });
+  }>({ backend: NSBOT_BACKEND, name: NSBOT_AGENT_NAME, customAgentId: NSBOT_CUSTOM_AGENT_ID });
 
   // Close EventSource on unmount to prevent connection leaks.
   useEffect(() => {
@@ -229,13 +230,14 @@ const WeixinConfigForm: React.FC<WeixinConfigFormProps> = ({ pluginStatus, model
           saved &&
           typeof saved === 'object' &&
           'backend' in saved &&
-          typeof (saved as Record<string, unknown>).backend === 'string'
+          (saved as Record<string, unknown>).backend === NSBOT_BACKEND &&
+          (saved as Record<string, unknown>).customAgentId === NSBOT_CUSTOM_AGENT_ID
         ) {
-          const s = saved as { backend: string; customAgentId?: string; name?: string };
+          const s = saved as { name?: string };
           setSelectedAgent({
-            backend: s.backend,
-            customAgentId: s.customAgentId,
-            name: s.name,
+            backend: NSBOT_BACKEND,
+            customAgentId: NSBOT_CUSTOM_AGENT_ID,
+            name: s.name || NSBOT_AGENT_NAME,
           });
         }
       } catch (error) {
@@ -376,7 +378,10 @@ const WeixinConfigForm: React.FC<WeixinConfigFormProps> = ({ pluginStatus, model
     backend: string;
     name: string;
     customAgentId?: string;
-  }> = availableAgents.length > 0 ? availableAgents : [{ backend: 'gemini', name: 'Gemini CLI' }];
+  }> =
+    availableAgents.length > 0
+      ? availableAgents
+      : [{ backend: NSBOT_BACKEND, name: NSBOT_AGENT_NAME, customAgentId: NSBOT_CUSTOM_AGENT_ID }];
 
   const handleDisconnect = async () => {
     try {

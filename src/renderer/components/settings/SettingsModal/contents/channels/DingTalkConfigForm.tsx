@@ -14,6 +14,7 @@ import { Button, Dropdown, Empty, Input, Menu, Message, Spin, Tooltip } from '@a
 import { CheckOne, CloseOne, Copy, Delete, Down, Refresh } from '@icon-park/react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NSBOT_AGENT_NAME, NSBOT_BACKEND, NSBOT_CUSTOM_AGENT_ID } from '@/common/config/nsbot';
 
 /**
  * Preference row component
@@ -78,7 +79,9 @@ const DingTalkConfigForm: React.FC<DingTalkConfigFormProps> = ({ pluginStatus, m
     Array<{ backend: string; name: string; customAgentId?: string; isPreset?: boolean }>
   >([]);
   const [selectedAgent, setSelectedAgent] = useState<{ backend: string; name?: string; customAgentId?: string }>({
-    backend: 'gemini',
+    backend: NSBOT_BACKEND,
+    name: NSBOT_AGENT_NAME,
+    customAgentId: NSBOT_CUSTOM_AGENT_ID,
   });
 
   // Load pending pairings
@@ -139,14 +142,18 @@ const DingTalkConfigForm: React.FC<DingTalkConfigFormProps> = ({ pluginStatus, m
           setAvailableAgents(list);
         }
 
-        if (saved && typeof saved === 'object' && 'backend' in saved && typeof (saved as any).backend === 'string') {
+        if (
+          saved &&
+          typeof saved === 'object' &&
+          'backend' in saved &&
+          (saved as any).backend === NSBOT_BACKEND &&
+          (saved as any).customAgentId === NSBOT_CUSTOM_AGENT_ID
+        ) {
           setSelectedAgent({
-            backend: (saved as any).backend as string,
-            customAgentId: (saved as any).customAgentId,
-            name: (saved as any).name,
+            backend: NSBOT_BACKEND,
+            customAgentId: NSBOT_CUSTOM_AGENT_ID,
+            name: (saved as any).name || NSBOT_AGENT_NAME,
           });
-        } else if (typeof saved === 'string') {
-          setSelectedAgent({ backend: saved as string });
         }
       } catch (error) {
         console.error('[DingTalkConfig] Failed to load agents:', error);
@@ -332,7 +339,9 @@ const DingTalkConfigForm: React.FC<DingTalkConfigFormProps> = ({ pluginStatus, m
   const hasExistingUsers = authorizedUsers.length > 0;
   const isGeminiAgent = selectedAgent.backend === 'gemini' || selectedAgent.backend === 'aionrs';
   const agentOptions: Array<{ backend: string; name: string; customAgentId?: string; isExtension?: boolean }> =
-    availableAgents.length > 0 ? availableAgents : [{ backend: 'gemini', name: 'Gemini CLI' }];
+    availableAgents.length > 0
+      ? availableAgents
+      : [{ backend: NSBOT_BACKEND, name: NSBOT_AGENT_NAME, customAgentId: NSBOT_CUSTOM_AGENT_ID }];
 
   return (
     <div className='flex flex-col gap-24px'>
