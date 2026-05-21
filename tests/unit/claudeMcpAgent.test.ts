@@ -1,6 +1,6 @@
 /**
  * @license
- * Copyright 2025 AionUi (aionui.com)
+ * Copyright 2025 NutstoreBot (nutstorebot.com)
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -12,15 +12,15 @@ describe('ClaudeMcpAgent helpers', () => {
   it('builds stdio MCP JSON config including env vars', () => {
     const server: IMcpServer = {
       id: 'builtin-image-gen',
-      name: 'aionui-image-generation',
+      name: 'nutstorebot-image-generation',
       enabled: true,
       transport: {
         type: 'stdio',
         command: 'node',
         args: ['/abs/builtin-mcp-image-gen.js'],
         env: {
-          AIONUI_IMG_PLATFORM: 'openai',
-          AIONUI_IMG_MODEL: 'gpt-image-1',
+          NUTSTOREBOT_IMG_PLATFORM: 'openai',
+          NUTSTOREBOT_IMG_MODEL: 'gpt-image-1',
         },
       },
       createdAt: 1,
@@ -32,8 +32,8 @@ describe('ClaudeMcpAgent helpers', () => {
       command: 'node',
       args: ['/abs/builtin-mcp-image-gen.js'],
       env: {
-        AIONUI_IMG_PLATFORM: 'openai',
-        AIONUI_IMG_MODEL: 'gpt-image-1',
+        NUTSTOREBOT_IMG_PLATFORM: 'openai',
+        NUTSTOREBOT_IMG_MODEL: 'gpt-image-1',
       },
     });
   });

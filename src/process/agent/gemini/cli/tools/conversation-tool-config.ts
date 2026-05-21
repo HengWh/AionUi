@@ -1,6 +1,6 @@
 /**
  * @license
- * Copyright 2025 AionUi (aionui.com)
+ * Copyright 2025 NutstoreBot (nutstorebot.com)
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -30,7 +30,7 @@ const getGeminiWebSearchRuntimeDir = () => {
  */
 export class ConversationToolConfig {
   private useGeminiWebSearch = false;
-  private useAionuiWebFetch = false;
+  private useNutstoreBotWebFetch = false;
   private geminiModel: TProviderWithModel | null = null;
   private excludeTools: string[] = [];
   private dedicatedGeminiClient: GeminiClient | null = null; // 缓存专门的Gemini客户端
@@ -47,8 +47,8 @@ export class ConversationToolConfig {
    * @param authType 认证类型（平台类型）
    */
   async initializeForConversation(authType: AuthType): Promise<void> {
-    // 所有模型都使用 aionui_web_fetch 替换内置的 web_fetch
-    this.useAionuiWebFetch = true;
+    // 所有模型都使用 nutstorebot_web_fetch 替换内置的 web_fetch
+    this.useNutstoreBotWebFetch = true;
     this.excludeTools.push('web_fetch');
 
     // 根据 webSearchEngine 配置决定启用哪个搜索工具
@@ -128,7 +128,7 @@ export class ConversationToolConfig {
   getConfig() {
     return {
       useGeminiWebSearch: this.useGeminiWebSearch,
-      useAionuiWebFetch: this.useAionuiWebFetch,
+      useNutstoreBotWebFetch: this.useNutstoreBotWebFetch,
       geminiModel: this.geminiModel,
       excludeTools: this.excludeTools,
     };
@@ -141,8 +141,8 @@ export class ConversationToolConfig {
   async registerCustomTools(config: Config, geminiClient: GeminiClient): Promise<void> {
     const toolRegistry = await config.getToolRegistry();
 
-    // 注册 aionui_web_fetch 工具（所有模型）
-    if (this.useAionuiWebFetch) {
+    // 注册 nutstorebot_web_fetch 工具（所有模型）
+    if (this.useNutstoreBotWebFetch) {
       const customWebFetchTool = new WebFetchTool(geminiClient, config.getMessageBus());
       toolRegistry.registerTool(customWebFetchTool);
     }

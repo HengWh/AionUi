@@ -70,8 +70,8 @@ flowchart TD
   Start([应用启动]) --> LoadAll["ExtensionLoader.loadAll()"]
 
   subgraph scan["目录扫描 (优先级递减)"]
-    S1["1. AIONUI_EXTENSIONS_PATH\n环境变量 (可多路径)"]
-    S2["2. ~/.aionui/extensions/\n用户目录"]
+    S1["1. NUTSTOREBOT_EXTENSIONS_PATH\n环境变量 (可多路径)"]
+    S2["2. ~/.nutstorebot/extensions/\n用户目录"]
     S3["3. appdata/extensions/\n应用数据目录"]
     S1 --> S2 --> S3
   end
@@ -89,7 +89,7 @@ flowchart TD
   end
 
   ParseManifest --> Dedup["去重: 同名扩展 first-seen wins"]
-  Dedup --> EngineCheck["filterByEngineCompatibility\nAionUI 版本 + API 版本 (semver)"]
+  Dedup --> EngineCheck["filterByEngineCompatibility\nNutstoreBot 版本 + API 版本 (semver)"]
   EngineCheck --> DepCheck["validateDependencies\n缺失 / 版本不匹配 / 循环依赖"]
   DepCheck --> TopoSort["sortByDependencyOrder\n拓扑排序"]
   TopoSort --> LoadStates["loadPersistedStates\n从 extension-states.json 恢复"]
@@ -289,6 +289,6 @@ src/process/extensions/
         ├── entryPointResolver.ts     dist-first 入口点回退
         ├── envResolver.ts            ${env:VAR} 模板解析
         ├── dependencyResolver.ts     依赖校验 + 拓扑排序
-        ├── engineValidator.ts        AionUI 版本 + API 版本兼容性
+        ├── engineValidator.ts        NutstoreBot 版本 + API 版本兼容性
         └── fileResolver.ts           $file: 引用解析
 ```

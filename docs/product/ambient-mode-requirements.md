@@ -10,7 +10,7 @@
 
 ### 愿景
 
-把 AionUi 从「一个功能齐全的 AI 聊天客户端」变成 **「一个悬浮在桌面上、意图驱动的 AI 助手」**：
+把 NutstoreBot 从「一个功能齐全的 AI 聊天客户端」变成 **「一个悬浮在桌面上、意图驱动的 AI 助手」**：
 
 - 用户启动应用 → 看到的只是一个悬浮气泡，不是一整屏功能。
 - 用户开始表达意图 → 界面**由 Agent 主动展开**（历史、工作空间、文件预览、配置弹窗…），而不是用户自己去找按钮。
@@ -18,7 +18,7 @@
 
 ### 非目标（demo 阶段不做）
 
-- ❌ 替换现有 AionUi 主界面（通过 feature flag 隔离，默认关闭）
+- ❌ 替换现有 NutstoreBot 主界面（通过 feature flag 隔离，默认关闭）
 - ❌ 全套 i18n / a11y / 主题适配
 - ❌ 生产级错误处理 / telemetry
 - ❌ 现有所有功能（定时任务、团队、扩展市场等）都接入 ambient 模式 —— demo 只覆盖核心几个
@@ -39,7 +39,7 @@
 
 - Ambient 渲染层入口：演进自 `src/renderer/pet/`（Dev 可改名为 `src/renderer/ambient/` 或保留内部名）
 - Electron 窗口：**复用 pet 的** `BrowserWindow` 配置（frameless + transparent + alwaysOnTop screen-saver level + 可动态 resize），已在 pet 中跨平台验证
-- Feature flag：`AIONUI_AMBIENT=1` 环境变量 **或** 设置里的 "Ambient Mode" 开关；默认关闭（升级后对存量 `pet.enabled=true` 用户做迁移，见 AC-M1-15）
+- Feature flag：`NUTSTOREBOT_AMBIENT=1` 环境变量 **或** 设置里的 "Ambient Mode" 开关；默认关闭（升级后对存量 `pet.enabled=true` 用户做迁移，见 AC-M1-15）
 - 开关开启后：启动时创建 ambient 气泡窗口（**替代** pet 窗口的创建路径，见 AC-M1-10）
 - 开关关闭时：走 legacy pet 路径（作为向后兼容入口）
 
@@ -86,7 +86,7 @@ Ambient 模式是一个**状态机**，窗口在不同状态之间过渡。下�
 
 ### 用户操作路径
 
-1. 启动 AionUi（ambient flag 开启）→ 看到气泡出现在右下
+1. 启动 NutstoreBot（ambient flag 开启）→ 看到气泡出现在右下
 2. 拖动气泡到其他位置 → 气泡跟随光标，松开后吸附到最近的屏幕边缘
 3. 鼠标移开气泡一段时间 → 保持原位不变
 4. 双击气泡 / 右键气泡 → 触发相应操作（见 M4 逃生阀）
@@ -122,10 +122,10 @@ Ambient 模式是一个**状态机**，窗口在不同状态之间过渡。下�
   - **点击 vs 拖动冲突口径**：`mousedown → 记录起始位置 → mouseup 时若累计位移 ≤ 5 px` 视为点击（触发 M2 展开）；否则视为拖动（仅落位，不展开）。阈值 5 px 对齐 macOS / Windows 原生点击容差。触发事件为 **mouseup**（非 mousedown），避免拖动途中误展开。
 - **AC-M1-9**（P0，测试可达性约束）：气泡主要 DOM 节点须挂 `data-testid="ambient-bubble"`；输入态根节点 `data-testid="ambient-input"`；沉浸聊天窗口 `data-testid="ambient-chat"`。禁止 E2E 通过 CSS class selector（例如 `.ambient-bubble`）定位——让测试与实现目录解耦（Ambient ↔ Pet 关系未定，见 §5）。
 - **AC-M1-10**（P1，Pet ↔ Ambient 替代关系；来源：用户 2026-05-11 裁决 U-1 = A 演进 + 追加 2026-05-11 裁决细化）：Ambient 是 Pet 的演进后形态（**不是并行互斥，是同一 BrowserWindow 家族的演进**）：
-  - **启动分叉**：主进程在 `handleAppReady` 读取 `ambient.enabled` / `AIONUI_AMBIENT` env var（AC-M1-11 优先级）。若 ambient 启用 → 创建 ambient 窗口（内部实现可直接复用 `petManager.ts` 或改名为 `ambientWindowManager.ts`，由 Dev 与 Arch [ARCH-CHECK] 协调）；若未启用 → 走 legacy pet 路径（作为向后兼容入口）
+  - **启动分叉**：主进程在 `handleAppReady` 读取 `ambient.enabled` / `NUTSTOREBOT_AMBIENT` env var（AC-M1-11 优先级）。若 ambient 启用 → 创建 ambient 窗口（内部实现可直接复用 `petManager.ts` 或改名为 `ambientWindowManager.ts`，由 Dev 与 Arch [ARCH-CHECK] 协调）；若未启用 → 走 legacy pet 路径（作为向后兼容入口）
   - **不会同时存在**：因同一窗口家族的两种语义形态，互斥由"启动期二选一"天然保证，不需要运行时动态判断
   - **Settings UI**：不再显示"Pet Enabled"独立开关，统一为"Ambient Mode"开关。旧 `pet.enabled` 值由迁移逻辑（AC-M1-15）消费后不再显示
-- **AC-M1-11**（P1，feature flag 优先级；来源：[ARCH-REQ-FEEDBACK] ⑤）：`AIONUI_AMBIENT=1` env var **优先级高于** settings 开关。当 env var 显式设置（= `1` 或 `0`）时忽略 settings 开关。理由：方便 E2E / CI 固定模式测试。env var 未设置（undefined）时才读 settings 开关。
+- **AC-M1-11**（P1，feature flag 优先级；来源：[ARCH-REQ-FEEDBACK] ⑤）：`NUTSTOREBOT_AMBIENT=1` env var **优先级高于** settings 开关。当 env var 显式设置（= `1` 或 `0`）时忽略 settings 开关。理由：方便 E2E / CI 固定模式测试。env var 未设置（undefined）时才读 settings 开关。
 - **AC-M1-12**（P1，模式切换需重启；来源：[ARCH-REQ-FEEDBACK] ⑤）：通过 settings 开关切换 ambient ↔ 传统模式 → **必须重启应用才生效**，切换后弹 toast "Restart required to apply"（demo 阶段英文即可），用户点重启或忽略。理由：Electron `BrowserWindow` 的 frameless/transparent 属性创建后不可改。
 - **AC-M1-13**（P1，启动位置 validate；来源：[ARCH-REQ-CLARIFY-REPLY] Q1 边界）：主进程 `createAmbientWindow()` 读取 `ambient.bubblePosition` 后必须 validate：
   - 若 `displayId` 不在 `screen.getAllDisplays().map(d => d.id)` 中（外接屏拔了） → 回落 `computeInitialPosition()` = 主显示器右下角默认位置，**不抛错**
@@ -133,7 +133,7 @@ Ambient 模式是一个**状态机**，窗口在不同状态之间过渡。下�
   - 这条是 AC-M1-5 / AC-M1-6 / AC-M1-7 的边界保护网，实现侧必须覆盖
 - **AC-M1-14**（P1，E2E fixture 契约；来源：[ARCH-REQ-CLARIFY-REPLY] Q3）：ambient E2E 不走现有 singleton app，使用独立 fixture：
   - 新增 `tests/e2e/fixtures.ts` 中 `launchAppWithEnv(extraEnv)` helper（抽通用逻辑，env 参数化）
-  - 导出新 fixture `ambientTest extends base`：`ambientApp` 走 `AIONUI_AMBIENT=1` env，`ambientPage` 通过 title/url resolve 气泡窗口
+  - 导出新 fixture `ambientTest extends base`：`ambientApp` 走 `NUTSTOREBOT_AMBIENT=1` env，`ambientPage` 通过 title/url resolve 气泡窗口
   - ambient spec 用 `import { ambientTest as test } from '../fixtures';`
   - 现有 30+ spec 不受影响（不走 C 路线的 runtime IPC toggle，因窗口 frameless/transparent 不可运行时切换）
 - **AC-M1-15**（P1，存量 Pet 用户迁移；来源：用户 2026-05-11 裁决 U-1 = A 演进 + 伴生子问题）：升级后对已有 `pet.*` 设置的用户做**首次启动迁移**（幂等，只做一次）：
@@ -204,7 +204,7 @@ hover 展开后，输入框上方展示 3–4 条预设提示词（后续可配�
 ### 验收标准（AC）
 
 - **AC-M3-1**（P0）：发送首条消息后窗口扩展为 ~720 px 高，扩展动画 ≤ 300 ms
-- **AC-M3-2**（P0）：消息流支持流式渲染（打字机效果），和当前 AionUi 一致
+- **AC-M3-2**（P0）：消息流支持流式渲染（打字机效果），和当前 NutstoreBot 一致
 - **AC-M3-3**（P0）：界面**不包含** 左侧栏、会话列表、工作空间面板、顶部菜单栏
 - **AC-M3-4**（P0）：顶部显示当前 agent + model 名称（简洁 chip）
 - **AC-M3-5**（P1）：点击顶部 agent chip → 弹出极简下拉，可切换模型
@@ -319,7 +319,7 @@ Agent 可按需调用（支持 parallel tool calling，合批规则见 AC-M4-7�
 - **AC-M5-1**（P1）：气泡右键菜单包含"展开完整面板"选项
 - **AC-M5-2**（P1）：点击后等价于调用 `switch_scene('research')`，不需要和 Agent 说话
 - **AC-M5-3**（P2）：全局快捷键 `⌘⇧E` 可触发切换
-- **AC-M5-4**（P1）：逃生阀切换行为 = **ambient 模式下展开全部面板**（等价于 `switch_scene('research')`），不回退到传统 AionUi 主界面。demo 阶段不引入双主界面切换
+- **AC-M5-4**（P1）：逃生阀切换行为 = **ambient 模式下展开全部面板**（等价于 `switch_scene('research')`），不回退到传统 NutstoreBot 主界面。demo 阶段不引入双主界面切换
 - **AC-M5-5**（P2）：气泡右键菜单还应包含：退出应用、打开设置、关于
 
 ### 状态：未实现
@@ -367,7 +367,7 @@ Agent 可按需调用（支持 parallel tool calling，合批规则见 AC-M4-7�
 | 代码 | `src/process/ambient/ambientUiToolHandler.ts`                                                                         | UI tool handler（路径 B 定稿，用户 2026-05-11 裁决；Agent 原生虚拟 tool，非 MCP；持 `BrowserWindow` 引用 + IPC bridge） |
 | 配置 | `package.json` / env                                                                                                  | Feature flag 定义                                                                                                       |
 | 文档 | `docs/product/ambient-mode-requirements.md`（本文件）                                                                 | 需求文档                                                                                                                |
-| 演示 | 本地可运行的 demo（`AIONUI_AMBIENT=1 bun run dev`）                                                                   | 能完整走通 M1 → M2 → M3 → M4 的用户流程                                                                                 |
+| 演示 | 本地可运行的 demo（`NUTSTOREBOT_AMBIENT=1 bun run dev`）                                                                   | 能完整走通 M1 → M2 → M3 → M4 的用户流程                                                                                 |
 
 ---
 
@@ -477,7 +477,7 @@ U-2 已裁决（路径 B），仍等 U-1 Pet 关系（A/B/C）+ 3 伴生子问�
 **决策依据**：
 
 - demo 目标是"验证气泡 → Agent 驱动展开"链路可行。只要有一个 backend 能完整演示即可
-- AionUi 的 fork Gemini 是主线，Gemini 覆盖度最高
+- NutstoreBot 的 fork Gemini 是主线，Gemini 覆盖度最高
 - 若选 A，用户用 Claude / Codex / Qwen 时 M4 tool 无效，但 M3 聊天正常（功能降级但不 block）
 
 ---
@@ -580,7 +580,7 @@ async execute(params) {
 | `switch_scene(scene)`     | `ambient_switch_scene`       |
 | `resize_window(preset)`   | `ambient_resize_window`      |
 
-前缀 `ambient_` 避免与现有 builtin tool (`aionui_image_generation` 等) 冲突。
+前缀 `ambient_` 避免与现有 builtin tool (`nutstorebot_image_generation` 等) 冲突。
 
 #### 7.5.5 Gemini 侧目录合规
 
@@ -624,5 +624,5 @@ async execute(params) {
 - 更多 UI tool（打开设置的具体 tab、打开定时任务、搜索等）
 - 多窗口 / 多气泡场景
 - telemetry：哪些推荐词被点击、Agent 平均调用多少 tool、用户用逃生阀频率
-- 和现有 AionUi 主模式的共存策略（设置里可切换默认形态）
+- 和现有 NutstoreBot 主模式的共存策略（设置里可切换默认形态）
 - **ACP 后端（claude / codex / qwen）的 UI tool 注册**（v2；demo 阶段仅 Gemini，来源：§3 决策 9 / U-3 裁决）：需在 ACP 客户端（主进程）拦截 tool-call 流匹配 tool name 本地执行，或让 ACP agent 通过 session init 声明这些 tool 但 handler 放主进程。工作量约 M4 排期 30-50%

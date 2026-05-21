@@ -36,7 +36,7 @@ vi.mock('@process/channels/utils/credentialCrypto', () => ({
   decryptString: vi.fn(),
 }));
 
-import { AionUIDatabase } from '@process/services/database/index';
+import { NutstoreBotDatabase } from '@process/services/database/index';
 import { createDriver } from '@process/services/database/drivers/createDriver';
 import { initSchema } from '@process/services/database/schema';
 import fs from 'fs';
@@ -55,7 +55,7 @@ function createMockDriver(): ISqliteDriver {
   };
 }
 
-describe('AionUIDatabase.create recovery', () => {
+describe('NutstoreBotDatabase.create recovery', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -77,7 +77,7 @@ describe('AionUIDatabase.create recovery', () => {
     const renameSpy = vi.spyOn(fs, 'renameSync').mockImplementation(() => undefined as never);
     vi.spyOn(fs, 'unlinkSync').mockImplementation(() => undefined as never);
 
-    await AionUIDatabase.create('/tmp/test.db');
+    await NutstoreBotDatabase.create('/tmp/test.db');
 
     expect(failedDriver.close).toHaveBeenCalledOnce();
     expect(renameSpy).toHaveBeenCalled();
@@ -99,15 +99,15 @@ describe('AionUIDatabase.create recovery', () => {
     vi.spyOn(fs, 'renameSync').mockImplementation(() => undefined as never);
     vi.spyOn(fs, 'unlinkSync').mockImplementation(() => undefined as never);
 
-    const db = await AionUIDatabase.create('/tmp/test.db');
-    expect(db).toBeInstanceOf(AionUIDatabase);
+    const db = await NutstoreBotDatabase.create('/tmp/test.db');
+    expect(db).toBeInstanceOf(NutstoreBotDatabase);
     expect(createDriver).toHaveBeenCalledTimes(2);
   });
 
   it('does not close driver when createDriver itself throws', async () => {
     vi.mocked(createDriver).mockRejectedValueOnce(new Error('dlopen failed: libsqlite3.so not found'));
 
-    await expect(AionUIDatabase.create('/tmp/test.db')).rejects.toThrow('dlopen');
+    await expect(NutstoreBotDatabase.create('/tmp/test.db')).rejects.toThrow('dlopen');
   });
 
   it('does not replace the database when initialization fails without corruption markers', async () => {
@@ -123,7 +123,7 @@ describe('AionUIDatabase.create recovery', () => {
     const renameSpy = vi.spyOn(fs, 'renameSync').mockImplementation(() => undefined as never);
     const unlinkSpy = vi.spyOn(fs, 'unlinkSync').mockImplementation(() => undefined as never);
 
-    await expect(AionUIDatabase.create('/tmp/test.db')).rejects.toThrow('SQLITE_CANTOPEN');
+    await expect(NutstoreBotDatabase.create('/tmp/test.db')).rejects.toThrow('SQLITE_CANTOPEN');
 
     expect(failedDriver.close).toHaveBeenCalledOnce();
     expect(renameSpy).not.toHaveBeenCalled();
@@ -147,7 +147,7 @@ describe('AionUIDatabase.create recovery', () => {
       throw new Error('EPERM: operation not permitted');
     });
 
-    await expect(AionUIDatabase.create('/tmp/test.db')).rejects.toThrow(
+    await expect(NutstoreBotDatabase.create('/tmp/test.db')).rejects.toThrow(
       'Database is corrupted and cannot be recovered'
     );
     expect(failedDriver.close).toHaveBeenCalledOnce();
@@ -171,7 +171,7 @@ describe('AionUIDatabase.create recovery', () => {
     });
     const unlinkSpy = vi.spyOn(fs, 'unlinkSync').mockImplementation(() => undefined as never);
 
-    await AionUIDatabase.create('/tmp/test.db');
+    await NutstoreBotDatabase.create('/tmp/test.db');
 
     expect(unlinkSpy).toHaveBeenCalledWith('/tmp/test.db');
   });

@@ -324,11 +324,24 @@ export class SessionLifecycle {
       }
     }
     if (pending.mode) {
-      try {
-        await this._client.setMode(this._sessionId, pending.mode);
-        this.host.configTracker.setCurrentMode(pending.mode);
-      } catch {
-        /* best effort */
+      const modeSnapshot = this.host.configTracker.modeSnapshot();
+      const advertisedModes = modeSnapshot.availableModes;
+      const supportsPendingMode =
+        advertisedModes.length === 0 || advertisedModes.some((mode) => mode.id === pending.mode);
+
+      if (!supportsPendingMode) {
+        console.warn(
+          `[SessionLifecycle] Skip unsupported session mode "${pending.mode}". ` +
+            `Available modes: ${advertisedModes.map((mode) => mode.id).join(', ')}`
+        );
+        this.host.configTracker.clearDesiredMode();
+      } else {
+        try {
+          await this._client.setMode(this._sessionId, pending.mode);
+          this.host.configTracker.setCurrentMode(pending.mode);
+        } catch {
+          /* best effort */
+        }
       }
     }
     for (const opt of pending.configOptions) {

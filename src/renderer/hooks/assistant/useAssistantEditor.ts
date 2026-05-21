@@ -1,5 +1,6 @@
 import { ipcBridge } from '@/common';
 import { ConfigStorage } from '@/common/config/storage';
+import { NSBOT_BACKEND, NSBOT_ONLY_MODE } from '@/common/config/nsbot';
 import type { Message } from '@arco-design/web-react';
 import type { AcpBackendConfig } from '@/common/types/acpTypes';
 import {
@@ -47,7 +48,7 @@ export const useAssistantEditor = ({
   const [editContext, setEditContext] = useState('');
   const [editAvatar, setEditAvatar] = useState('');
   // editAgent holds a backend ID (e.g. "claude", "goose") or an extension adapter ID (e.g. "ext-buddy")
-  const [editAgent, setEditAgent] = useState<string>('gemini');
+  const [editAgent, setEditAgent] = useState<string>(NSBOT_ONLY_MODE ? NSBOT_BACKEND : 'gemini');
   const [editSkills, setEditSkills] = useState('');
   const [isCreating, setIsCreating] = useState(false);
   const [deleteConfirmVisible, setDeleteConfirmVisible] = useState(false);
@@ -100,7 +101,7 @@ export const useAssistantEditor = ({
     setEditName(assistant.name || '');
     setEditDescription(assistant.description || '');
     setEditAvatar(assistant.avatar || '');
-    setEditAgent(assistant.presetAgentType || 'gemini');
+    setEditAgent(NSBOT_ONLY_MODE ? NSBOT_BACKEND : assistant.presetAgentType || 'gemini');
     setPendingSkills([]);
     setDeletePendingSkillName(null);
     setDeleteCustomSkillName(null);
@@ -164,7 +165,7 @@ export const useAssistantEditor = ({
     setEditDescription('');
     setEditContext('');
     setEditAvatar('\u{1F916}');
-    setEditAgent('gemini');
+    setEditAgent(NSBOT_ONLY_MODE ? NSBOT_BACKEND : 'gemini');
     setEditSkills('');
     setSelectedSkills([]);
     setCustomSkills([]);
@@ -194,7 +195,7 @@ export const useAssistantEditor = ({
     setEditName(`${assistant.nameI18n?.[localeKey] || assistant.name} (Copy)`);
     setEditDescription(assistant.descriptionI18n?.[localeKey] || assistant.description || '');
     setEditAvatar(assistant.avatar || '\u{1F916}');
-    setEditAgent(assistant.presetAgentType || 'gemini');
+    setEditAgent(NSBOT_ONLY_MODE ? NSBOT_BACKEND : assistant.presetAgentType || 'gemini');
     setPromptViewMode('edit');
     setEditVisible(true);
 
@@ -268,6 +269,7 @@ export const useAssistantEditor = ({
       }
 
       const agents = (await ConfigStorage.get('assistants')) || [];
+      const targetPresetAgentType = NSBOT_ONLY_MODE ? NSBOT_BACKEND : editAgent;
 
       // Calculate final customSkills: merge existing + pending
       const pendingSkillNames = pendingSkills.map((s) => s.name);
@@ -283,7 +285,7 @@ export const useAssistantEditor = ({
           avatar: editAvatar,
           isPreset: true,
           isBuiltin: false,
-          presetAgentType: editAgent,
+          presetAgentType: targetPresetAgentType,
           enabled: true,
           enabledSkills: selectedSkills,
           customSkillNames: finalCustomSkills,
@@ -313,7 +315,7 @@ export const useAssistantEditor = ({
           name: editName,
           description: editDescription,
           avatar: editAvatar,
-          presetAgentType: editAgent,
+          presetAgentType: targetPresetAgentType,
           enabledSkills: selectedSkills,
           customSkillNames: finalCustomSkills,
           disabledBuiltinSkills: disabledBuiltinSkills.length > 0 ? disabledBuiltinSkills : undefined,
@@ -401,7 +403,16 @@ export const useAssistantEditor = ({
 
     try {
       const agents = (await ConfigStorage.get('assistants')) || [];
-      const updatedAgents = agents.map((agent) => (agent.id === assistant.id ? { ...agent, enabled } : agent));
+      const updatedAgents = [...agents];
+      const targetIndex = updatedAgents.findIndex((agent) => agent.id === assistant.id);
+      if (targetIndex >= 0) {
+        const targetAgent = updatedAgents[targetIndex];
+        updatedAgents[targetIndex] = {
+          ...targetAgent,
+          enabled,
+          presetAgentType: NSBOT_ONLY_MODE ? NSBOT_BACKEND : targetAgent.presetAgentType,
+        };
+      }
       await ConfigStorage.set('assistants', updatedAgents);
 
       // Reload merged assistant list (local + extensions)

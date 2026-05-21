@@ -66,6 +66,10 @@ export class ConfigTracker {
     this.desiredModeId = modeId;
   }
 
+  clearDesiredMode(): void {
+    this.desiredModeId = null;
+  }
+
   setCurrentMode(modeId: string): void {
     this.currentModeId = modeId;
     if (this.desiredModeId === modeId) this.desiredModeId = null;

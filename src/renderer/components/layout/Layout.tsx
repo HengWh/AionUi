@@ -1,6 +1,6 @@
 /**
  * @license
- * Copyright 2025 AionUi (aionui.com)
+ * Copyright 2025 NutstoreBot (nutstorebot.com)
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -63,7 +63,7 @@ const DEFAULT_SIDER_WIDTH = 280;
 const DESKTOP_COLLAPSED_WIDTH = 64;
 const MIN_DESKTOP_SIDER_WIDTH = 240;
 const MAX_DESKTOP_SIDER_WIDTH = 420;
-const SIDER_RATIO_STORAGE_KEY = 'aionui.layout.sider.ratio';
+const SIDER_RATIO_STORAGE_KEY = 'nutstorebot.layout.sider.ratio';
 const MOBILE_SIDER_WIDTH_RATIO = 0.67;
 const MOBILE_SIDER_MIN_WIDTH = 260;
 const MOBILE_SIDER_MAX_WIDTH = 420;
@@ -334,7 +334,7 @@ const Layout: React.FC<{
       void navigate('/settings/system');
       // Trigger update modal after a short delay to ensure page is loaded
       setTimeout(() => {
-        window.dispatchEvent(new CustomEvent('aionui-open-update-modal', { detail: { source: 'tray' } }));
+        window.dispatchEvent(new CustomEvent('nutstorebot-open-update-modal', { detail: { source: 'tray' } }));
       }, 100);
     };
 

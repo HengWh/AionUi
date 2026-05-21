@@ -45,7 +45,7 @@
 | **离线**     | npm cache + lock file      | VSIX 文件直装              | bottle cache (120天)      | 已装插件离线可用           | 已装扩展离线可用      | 离线验证 (缓存 TUF root) |
 | **镜像**     | npmmirror / verdaccio      | Open VSX (自托管)          | HOMEBREW_BOTTLE_DOMAIN    | 无 (依赖 GitHub)           | 无                    | —                        |
 
-> \* **bun 与 npm 的 registry 层完全兼容**：bun 使用相同的 npm registry API (`registry.npmjs.org`)、相同的 .tgz 包格式、支持 `.npmrc` 配置和 `BUN_CONFIG_REGISTRY` 镜像切换。AionUI 已内置 bun 运行时，extension 的 `onInstall` 钩子通过 `bun add` 安装 CLI backend。与 npm 的关键差异见 [Q6 补充：bun 运行时注意事项](#bun-运行时注意事项)。
+> \* **bun 与 npm 的 registry 层完全兼容**：bun 使用相同的 npm registry API (`registry.npmjs.org`)、相同的 .tgz 包格式、支持 `.npmrc` 配置和 `BUN_CONFIG_REGISTRY` 镜像切换。NutstoreBot 已内置 bun 运行时，extension 的 `onInstall` 钩子通过 `bun add` 安装 CLI backend。与 npm 的关键差异见 [Q6 补充：bun 运行时注意事项](#bun-运行时注意事项)。
 
 ### 关键发现
 
@@ -86,8 +86,8 @@ index.json 的 schema 如何设计？如何支持多 Hub (Agent Hub, Skill Hub, 
       "name": "ext-claude-code",
       "displayName": "Claude Code",
       "version": "1.2.0",
-      "description": "Anthropic Claude Code CLI agent for AionUI",
-      "author": "aionui",
+      "description": "Anthropic Claude Code CLI agent for NutstoreBot",
+      "author": "nutstorebot",
       "icon": "icon.png", // 相对路径, 客户端拼接
 
       // === 市场元数据 ===
@@ -104,7 +104,7 @@ index.json 的 schema 如何设计？如何支持多 Hub (Agent Hub, Skill Hub, 
       },
 
       // === 兼容性 ===
-      "engines": { "aionui": ">=2.0.0" },
+      "engines": { "nutstorebot": ">=2.0.0" },
       "dependencies": {},
 
       // === Hub 自动推导 (从 contributes 提取) ===
@@ -173,7 +173,7 @@ Extension 的实际文件 (aion-extension.json, 脚本, icon 等) 存在哪里�
 ### 推荐方案：GitHub 仓库内 + GitHub Releases (双层)
 
 ```
-aionui/hub/  (GitHub 仓库)
+nutstorebot/hub/  (GitHub 仓库)
 ├── extensions/
 │   ├── ext-claude-code/
 │   │   ├── aion-extension.json        ← 源文件 (Git 管理)
@@ -208,7 +208,7 @@ aionui/hub/  (GitHub 仓库)
 
 **为什么不用 npm**:
 
-- AionUI 的 extension 不是 JS 包, 发布到 npm 语义不对
+- NutstoreBot 的 extension 不是 JS 包, 发布到 npm 语义不对
 - 增加了 npm 账号管理、发布流程等额外复杂度
 - 自己仓库内管理更直接
 
@@ -237,7 +237,7 @@ aionui/hub/  (GitHub 仓库)
 {
   "name": "ext-claude-code",
   "version": "1.2.0",              ← extension 版本
-  "engines": { "aionui": ">=2.0.0" }  ← 兼容性声明
+  "engines": { "nutstorebot": ">=2.0.0" }  ← 兼容性声明
 }
 ```
 
@@ -251,7 +251,7 @@ APP 启动 / 定期 (每 24h)
   ├── 对比本地已安装 extension 版本
   │   for each installed ext:
   │     if remote.version > local.version
-  │       AND semver.satisfies(appVersion, remote.engines.aionui)
+  │       AND semver.satisfies(appVersion, remote.engines.nutstorebot)
   │       → 标记为 "可更新"
   │
   └── UI 展示 Update 按钮
@@ -261,13 +261,13 @@ APP 启动 / 定期 (每 24h)
 
 - P0 不做自动回退
 - 用户可通过卸载 → 重新安装 (APP 内置版本) 回退到内置版本
-- 后续可加: 在安装新版前备份旧版到 `~/.aionui/extensions/.backup/`, 支持一键回退
+- 后续可加: 在安装新版前备份旧版到 `~/.nutstorebot/extensions/.backup/`, 支持一键回退
 
 **版本号规范**:
 
 - 严格 semver (`major.minor.patch`)
 - CI 校验: manifest 中的 `version` 必须大于上一次发布版本 (防止降版本覆盖)
-- `engines.aionui` 使用 semver range (如 `>=2.0.0`, `^2.1.0`)
+- `engines.nutstorebot` 使用 semver range (如 `>=2.0.0`, `^2.1.0`)
 
 ---
 
@@ -396,7 +396,7 @@ async function verifyExtension(tgzBuffer: Buffer, bundleJson: string): Promise<b
   const bundle = JSON.parse(bundleJson);
   await verify(bundle, tgzBuffer, {
     certificateIssuer: 'https://token.actions.githubusercontent.com',
-    certificateIdentityRegExp: /https:\/\/github\.com\/aionui\/hub\/.*/,
+    certificateIdentityRegExp: /https:\/\/github\.com\/nutstorebot\/hub\/.*/,
   });
   return true; // 未抛异常即验证通过
 }
@@ -408,7 +408,7 @@ async function verifyExtension(tgzBuffer: Buffer, bundleJson: string): Promise<b
 - **CI 原生**: GitHub Actions OIDC 自动提供身份令牌
 - **身份绑定**: 签名绑定到具体 repo + workflow + commit, 比"谁持有密钥"更强
 - **可审计**: 所有签名事件记录在 Rekor 透明日志
-- **JS 库成熟**: `sigstore` npm 包支持 Node.js ≥18 (AionUI 的 Electron 满足)
+- **JS 库成熟**: `sigstore` npm 包支持 Node.js ≥18 (NutstoreBot 的 Electron 满足)
 - **离线验证**: bundle 文件自包含, 缓存 TUF root 后可离线验证
 
 #### Phase 3 (远期): 社区开发者签名
@@ -418,7 +418,7 @@ async function verifyExtension(tgzBuffer: Buffer, bundleJson: string): Promise<b
 ```typescript
 // 验证时接受多个可信身份
 const trustedIdentities = [
-  /https:\/\/github\.com\/aionui\/hub\/.*/, // 官方仓库
+  /https:\/\/github\.com\/nutstorebot\/hub\/.*/, // 官方仓库
   /https:\/\/github\.com\/verified-publisher\/.*\/.*/, // 认证发布者
 ];
 ```
@@ -469,24 +469,24 @@ ext-claude-code-1.2.0.tgz
   ├── 1. 检查内置资源 (APP 资源目录)
   │   └── 版本匹配 → 直接使用 (零网络)
   │
-  ├── 2. 检查本地缓存 (~/.aionui/cache/)
+  ├── 2. 检查本地缓存 (~/.nutstorebot/cache/)
   │   └── 版本匹配 + integrity 验证 → 直接使用
   │
   ├── 3. 从 GitHub 下载 (主源)
   │   ├── 优先: jsDelivr CDN (国内有节点)
-  │   │   https://cdn.jsdelivr.net/gh/aionui/hub@main/dist/ext-claude-code-1.2.0.tgz
+  │   │   https://cdn.jsdelivr.net/gh/nutstorebot/hub@main/dist/ext-claude-code-1.2.0.tgz
   │   │
   │   ├── 备选: GitHub Raw
-  │   │   https://raw.githubusercontent.com/aionui/hub/main/dist/ext-claude-code-1.2.0.tgz
+  │   │   https://raw.githubusercontent.com/nutstorebot/hub/main/dist/ext-claude-code-1.2.0.tgz
   │   │
   │   └── 备选: GitHub Releases (如果迁移到 Releases)
-  │       https://github.com/aionui/hub/releases/download/v2026.03/ext-claude-code-1.2.0.tgz
+  │       https://github.com/nutstorebot/hub/releases/download/v2026.03/ext-claude-code-1.2.0.tgz
   │
   ├── 4. 下载后
   │   ├── 验证 SHA-512 integrity
   │   ├── 验证 Sigstore 签名 (Phase 2)
-  │   ├── 缓存到 ~/.aionui/cache/
-  │   └── 解压到 ~/.aionui/extensions/ext-claude-code/
+  │   ├── 缓存到 ~/.nutstorebot/cache/
+  │   └── 解压到 ~/.nutstorebot/extensions/ext-claude-code/
   │
   └── 5. 所有源失败
       └── 显示错误提示, 建议检查网络
@@ -500,7 +500,7 @@ ext-claude-code-1.2.0.tgz
 | 超时        | 连接 10s, 下载 60s                                                |
 | 重试        | 3 次, 指数退避 (1s, 2s, 4s), 自动切换备选源                       |
 | 断点续传    | P0 不做 (extension 包通常 <1MB); P1 可用 `Range` header           |
-| 缓存        | `~/.aionui/cache/<name>-<version>.tgz`, 安装成功后保留 (方便回退) |
+| 缓存        | `~/.nutstorebot/cache/<name>-<version>.tgz`, 安装成功后保留 (方便回退) |
 | 进度展示    | 下载进度通过 IPC 推送到 renderer, UI 显示进度条                   |
 | 并发        | 单个 extension 串行下载; 多个 extension 可并行 (限 3 并发)        |
 
@@ -516,7 +516,7 @@ ext-claude-code-1.2.0.tgz
   │   └── 失败 → 警告用户, 可选继续
   │
   ├── 3. 解压到临时目录
-  │   └── ~/.aionui/extensions/.tmp/ext-claude-code/
+  │   └── ~/.nutstorebot/extensions/.tmp/ext-claude-code/
   │
   ├── 4. 二次校验
   │   ├── aion-extension.json 存在且合法
@@ -537,12 +537,12 @@ ext-claude-code-1.2.0.tgz
 
 #### bun 运行时注意事项
 
-AionUI 内置了 bun 运行时，extension 的 `onInstall` 钩子通过 `bun add` 安装 CLI backend（如 `bun add -g @anthropic-ai/claude-code`）。bun 与 npm 共用 registry API，但有以下实际差异需要在实现中处理：
+NutstoreBot 内置了 bun 运行时，extension 的 `onInstall` 钩子通过 `bun add` 安装 CLI backend（如 `bun add -g @anthropic-ai/claude-code`）。bun 与 npm 共用 registry API，但有以下实际差异需要在实现中处理：
 
 | 差异                       | 影响                                                                                                                           | 应对                                                                                                                 |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
 | **lifecycle 脚本默认阻止** | `bun add` 默认不运行依赖的 `postinstall` 等脚本（安全考虑）。部分 CLI 包依赖 postinstall 做二进制下载（如 `esbuild`、`sharp`） | extension 的 `package.json` 中声明 `trustedDependencies` 白名单；或在 `onInstall` 钩子中显式 `bun add --trust <pkg>` |
-| **全局安装路径**           | `bun add -g` 装到 `~/.bun/install/global/`，bin 链接到 `~/.bun/bin/`，不在系统默认 PATH                                        | APP 启动时将内置 bun 的 globalBinDir 加入 PATH 环境变量；或用 `--globalBinDir` 指向 AionUI 管理的目录                |
+| **全局安装路径**           | `bun add -g` 装到 `~/.bun/install/global/`，bin 链接到 `~/.bun/bin/`，不在系统默认 PATH                                        | APP 启动时将内置 bun 的 globalBinDir 加入 PATH 环境变量；或用 `--globalBinDir` 指向 NutstoreBot 管理的目录                |
 | **缓存机制**               | bun 用 hardlink/COW 而非复制，缓存在 `~/.bun/install/cache/`，跨项目共享                                                       | 无需特殊处理，利好磁盘占用                                                                                           |
 | **无显式 --offline**       | bun 没有 `npm --offline` 等价选项                                                                                              | 不影响：缓存命中时自动不走网络；离线场景由 APP 内置 extension 兜底                                                   |
 | **registry 镜像**          | 支持 `BUN_CONFIG_REGISTRY` 环境变量、`.npmrc`、`bunfig.toml` 配置                                                              | APP 设置页提供 registry 切换选项（默认 npm 官方，可选 npmmirror 等）；`onInstall` 执行时继承 APP 配置的 registry     |
@@ -583,7 +583,7 @@ function bunAdd(pkg: string, cwd: string): Promise<void> {
 
 ```mermaid
 flowchart TD
-  subgraph GitHub["GitHub (aionui/hub 仓库)"]
+  subgraph GitHub["GitHub (nutstorebot/hub 仓库)"]
     direction TB
     ExtDirs["extensions/\next-claude-code/\next-opencode/\n..."]
     CI["GitHub Actions CI\n构建 + 签名"]
@@ -596,13 +596,13 @@ flowchart TD
     GitHubRaw["GitHub Raw\n(备选)"]
   end
 
-  subgraph App["AionUI APP"]
+  subgraph App["NutstoreBot APP"]
     direction TB
     Bundled["内置资源\ndist/ 快照\n(打包进 APP)"]
     IndexMerge["Index 合并器\n内置 + 远程"]
-    Cache["本地缓存\n~/.aionui/cache/"]
+    Cache["本地缓存\n~/.nutstorebot/cache/"]
     Installer["Extension 安装器\n下载 → 验证 → 解压 → 激活"]
-    ExtDir["~/.aionui/extensions/\n已安装 extension"]
+    ExtDir["~/.nutstorebot/extensions/\n已安装 extension"]
     Registry["ExtensionRegistry\n热重载"]
 
     Bundled --> IndexMerge
@@ -636,7 +636,7 @@ flowchart TD
 
 | 现有模块               | 对接方式                                                    |
 | ---------------------- | ----------------------------------------------------------- |
-| `ExtensionLoader`      | 安装到 `~/.aionui/extensions/` 后, 现有扫描逻辑自动发现     |
+| `ExtensionLoader`      | 安装到 `~/.nutstorebot/extensions/` 后, 现有扫描逻辑自动发现     |
 | `ExtensionRegistry`    | 安装完成后触发 `hotReload()`, 新 extension 自动注入         |
 | `lifecycle.ts`         | 安装后自动运行 `onInstall()` + `onActivate()`               |
 | `extensionsBridge.ts`  | 新增 `extensions.install` / `extensions.uninstall` IPC 通道 |
@@ -650,12 +650,12 @@ flowchart TD
 
 | 步骤 | 内容                                                                                          | 依赖     |
 | ---- | --------------------------------------------------------------------------------------------- | -------- |
-| 1.1  | 创建 `aionui/hub` GitHub 仓库, 迁入官方 extension                                             | —        |
+| 1.1  | 创建 `nutstorebot/hub` GitHub 仓库, 迁入官方 extension                                             | —        |
 | 1.2  | 编写 `scripts/build.ts`: 扫描 → 打包 .tgz → 计算 SHA-512 → 生成 index.json                    | —        |
 | 1.3  | 配置 GitHub Actions CI: PR merge → build → commit dist/                                       | 1.2      |
 | 1.4  | APP 内置 `dist/` 快照 (构建时从 hub 仓库拷贝)                                                 | 1.3      |
 | 1.5  | 客户端: IndexManager — 加载内置 index + 拉取远程 index + 合并                                 | —        |
-| 1.6  | 客户端: ExtensionInstaller — 下载 .tgz → 验证 integrity → 解压 → 安装到 ~/.aionui/extensions/ | —        |
+| 1.6  | 客户端: ExtensionInstaller — 下载 .tgz → 验证 integrity → 解压 → 安装到 ~/.nutstorebot/extensions/ | —        |
 | 1.7  | IPC: 新增 `extensions.install` / `extensions.uninstall` / `extensions.check-updates` 通道     | 1.6      |
 | 1.8  | UI: 在 Local Agent 页融入 Hub 列表, Install/Update 按钮                                       | 1.5, 1.7 |
 

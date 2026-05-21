@@ -1,6 +1,6 @@
 /**
  * @license
- * Copyright 2025 AionUi (aionui.com)
+ * Copyright 2025 NutstoreBot (nutstorebot.com)
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -42,8 +42,22 @@ export const setIsQuitting = (quitting: boolean): void => {
  */
 const getTrayIcon = (): Electron.NativeImage => {
   const resourcesPath = app.isPackaged ? process.resourcesPath : path.join(process.cwd(), 'resources');
-  const icon = nativeImage.createFromPath(path.join(resourcesPath, 'app.png'));
+  const devMacIconPath = path.join(resourcesPath, 'app_dev.png');
+  const defaultIconPath = path.join(resourcesPath, 'app.png');
+  const preferredIconPath =
+    process.platform === 'darwin' && !app.isPackaged && process.env.NODE_ENV !== 'production'
+      ? devMacIconPath
+      : defaultIconPath;
+
+  let icon = nativeImage.createFromPath(preferredIconPath);
+  if (icon.isEmpty() && preferredIconPath !== defaultIconPath) {
+    icon = nativeImage.createFromPath(defaultIconPath);
+  }
+
   if (process.platform === 'darwin') {
+    if (!icon.isEmpty()) {
+      icon.setTemplateImage(true);
+    }
     return icon.resize({ width: 16, height: 16 });
   }
   return icon.resize({ width: 32, height: 32 });
@@ -250,7 +264,7 @@ export const createOrUpdateTray = (): void => {
   try {
     const icon = getTrayIcon();
     tray = new Tray(icon);
-    tray.setToolTip('AionUi');
+    tray.setToolTip('NutstoreBot');
     void buildTrayContextMenu().then((menu) => tray?.setContextMenu(menu));
 
     tray.on('double-click', () => {

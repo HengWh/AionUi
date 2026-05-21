@@ -1,12 +1,12 @@
-appId: com.aionui.app
-productName: AionUi
-executableName: AionUi
-copyright: Copyright © 2024 AionUi
+appId: com.nutstorebot.app
+productName: NutstoreBot
+executableName: NutstoreBot
+copyright: Copyright © 2024 NutstoreBot
 
 protocols:
-  - name: AionUi Protocol
+  - name: NutstoreBot Protocol
     schemes:
-      - aionui
+      - nutstorebot
 
 asar:
   smartUnpack: true
@@ -174,17 +174,17 @@ linux:
   icon: resources/app.png
   artifactName: ${productName}-${version}-${os}-${arch}.${ext}
   category: Utility
-  maintainer: aionui
-  vendor: aionui
+  maintainer: nutstorebot
+  vendor: nutstorebot
   synopsis: ${description}
   description: ${description}
   desktop:
     entry:
-      Name: AionUi
+      Name: NutstoreBot
       Comment: ${description}
-      Icon: aionui
+      Icon: nutstorebot
       Categories: Office;Utility;
-      MimeType: x-scheme-handler/aionui;
+      MimeType: x-scheme-handler/nutstorebot;
 
 npmRebuild: false
 buildDependenciesFromSource: false
@@ -227,6 +227,6 @@ electronDownload:
 publish:
   provider: github
   owner: iOfficeAI
-  repo: AionUi
+  repo: NutstoreBot
   publishAutoUpdate: true
   releaseType: release

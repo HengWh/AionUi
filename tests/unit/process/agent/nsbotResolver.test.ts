@@ -1,6 +1,6 @@
 /**
  * @license
- * Copyright 2025 AionUi (aionui.com)
+ * Copyright 2025 NutstoreBot (nutstorebot.com)
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -61,7 +61,7 @@ describe('nsbotResolver', () => {
   });
 
   function makeTempRoot(): string {
-    const tempRoot = path.join(os.tmpdir(), `aionui-nsbot-${randomUUID()}`);
+    const tempRoot = path.join(os.tmpdir(), `nutstorebot-nsbot-${randomUUID()}`);
     mkdirSync(tempRoot, { recursive: true });
     tempRoots.push(tempRoot);
     return tempRoot;

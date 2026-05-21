@@ -102,6 +102,33 @@ describe('AcpSession lifecycle', () => {
     expect(client.createSession).toHaveBeenCalledOnce();
   });
 
+  it('does not apply unsupported initial mode after session/new advertises a different mode set', async () => {
+    (client.createSession as ReturnType<typeof vi.fn>).mockResolvedValue({
+      sessionId: 'sess-123',
+      models: {
+        currentModelId: 'deepseek-v4-pro',
+        availableModels: [{ modelId: 'deepseek-v4-pro', name: 'DeepSeek-V4-Pro' }],
+      },
+      modes: {
+        currentModeId: 'auto',
+        availableModes: [
+          { id: 'read-only', name: 'Read Only' },
+          { id: 'auto', name: 'Auto' },
+          { id: 'full-access', name: 'Full Access' },
+        ],
+      },
+      configOptions: [],
+    });
+
+    const session = new AcpSession(baseConfig, clientFactory, callbacks, {
+      initialDesired: { mode: 'default' },
+    });
+    session.start();
+    await vi.waitFor(() => expect(session.status).toBe('active'));
+
+    expect(client.setMode).not.toHaveBeenCalled();
+  });
+
   it('start() notifies sessionId via callback', async () => {
     const session = new AcpSession(baseConfig, clientFactory, callbacks);
     session.start();

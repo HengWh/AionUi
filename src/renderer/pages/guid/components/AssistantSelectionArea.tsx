@@ -1,6 +1,6 @@
 /**
  * @license
- * Copyright 2025 AionUi (aionui.com)
+ * Copyright 2025 NutstoreBot (nutstorebot.com)
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -225,6 +225,63 @@ const AssistantSelectionArea: React.FC<AssistantSelectionAreaProps> = ({
     onRegisterOpenDetails(openAssistantDetails);
   }, [onRegisterOpenDetails, openAssistantDetails]);
 
+  const presetAssistants = customAgents
+    .filter((a) => a.isPreset && a.enabled !== false)
+    .toSorted((a, b) => {
+      if (a.id === 'cowork') return -1;
+      if (b.id === 'cowork') return 1;
+      return 0;
+    });
+
+  const assistantPillList = (
+    <div className='mt-12px w-full'>
+      <div className='flex flex-wrap gap-8px justify-center'>
+        {presetAssistants.map((assistant) => {
+          const avatarValue = assistant.avatar?.trim();
+          const mappedAvatar = avatarValue ? CUSTOM_AVATAR_IMAGE_MAP[avatarValue] : undefined;
+          const resolvedAvatar = avatarValue ? resolveExtensionAssetUrl(avatarValue) : undefined;
+          const avatarImage = mappedAvatar || resolvedAvatar;
+          const isImageAvatar = Boolean(
+            avatarImage &&
+              (/\.(svg|png|jpe?g|webp|gif)$/i.test(avatarImage) ||
+                /^(https?:|aion-asset:\/\/|file:\/\/|data:)/i.test(avatarImage))
+          );
+          return (
+            <div
+              key={assistant.id}
+              data-testid={`preset-pill-${assistant.id}`}
+              className='h-28px group flex items-center gap-8px px-16px rd-100px cursor-pointer transition-all b-1 b-solid bg-fill-0 hover:bg-fill-1 select-none'
+              style={{
+                borderWidth: '1px',
+                borderColor: 'color-mix(in srgb, var(--color-border-2) 70%, transparent)',
+              }}
+              onClick={() => onSelectAssistant(`custom:${assistant.id}`)}
+            >
+              {isImageAvatar ? (
+                <img src={avatarImage} alt='' width={16} height={16} style={{ objectFit: 'contain' }} />
+              ) : avatarValue ? (
+                <span style={{ fontSize: 16, lineHeight: '18px' }}>{avatarValue}</span>
+              ) : (
+                <Robot theme='outline' size={16} />
+              )}
+              <span className='text-14px text-2 hover:text-1'>
+                {assistant.nameI18n?.[localeKey] || assistant.name}
+              </span>
+            </div>
+          );
+        })}
+        <div
+          data-testid='btn-add-preset'
+          className='flex items-center justify-center h-28px w-28px rd-50% bg-fill-0 hover:bg-fill-2 cursor-pointer b-1 b-dashed select-none transition-colors'
+          style={{ borderWidth: '1px', borderColor: 'color-mix(in srgb, var(--color-border-2) 70%, transparent)' }}
+          onClick={() => navigate('/settings/assistants')}
+        >
+          <Plus theme='outline' size={14} className='line-height-0 text-[var(--color-text-3)]' />
+        </div>
+      </div>
+    </div>
+  );
+
   // Only render if there are preset agents
   if (!customAgents || !customAgents.some((a) => a.isPreset)) return null;
 
@@ -286,6 +343,7 @@ const AssistantSelectionArea: React.FC<AssistantSelectionAreaProps> = ({
             return null;
           })()}
         </div>
+        {assistantPillList}
         {modalTree}
       </div>
     );
@@ -293,60 +351,10 @@ const AssistantSelectionArea: React.FC<AssistantSelectionAreaProps> = ({
 
   // Assistant List View
   return (
-    <div className='mt-12px w-full'>
-      <div className='flex flex-wrap gap-8px justify-center'>
-        {customAgents
-          .filter((a) => a.isPreset && a.enabled !== false)
-          .toSorted((a, b) => {
-            if (a.id === 'cowork') return -1;
-            if (b.id === 'cowork') return 1;
-            return 0;
-          })
-          .map((assistant) => {
-            const avatarValue = assistant.avatar?.trim();
-            const mappedAvatar = avatarValue ? CUSTOM_AVATAR_IMAGE_MAP[avatarValue] : undefined;
-            const resolvedAvatar = avatarValue ? resolveExtensionAssetUrl(avatarValue) : undefined;
-            const avatarImage = mappedAvatar || resolvedAvatar;
-            const isImageAvatar = Boolean(
-              avatarImage &&
-              (/\.(svg|png|jpe?g|webp|gif)$/i.test(avatarImage) ||
-                /^(https?:|aion-asset:\/\/|file:\/\/|data:)/i.test(avatarImage))
-            );
-            return (
-              <div
-                key={assistant.id}
-                data-testid={`preset-pill-${assistant.id}`}
-                className='h-28px group flex items-center gap-8px px-16px rd-100px cursor-pointer transition-all b-1 b-solid bg-fill-0 hover:bg-fill-1 select-none'
-                style={{
-                  borderWidth: '1px',
-                  borderColor: 'color-mix(in srgb, var(--color-border-2) 70%, transparent)',
-                }}
-                onClick={() => onSelectAssistant(`custom:${assistant.id}`)}
-              >
-                {isImageAvatar ? (
-                  <img src={avatarImage} alt='' width={16} height={16} style={{ objectFit: 'contain' }} />
-                ) : avatarValue ? (
-                  <span style={{ fontSize: 16, lineHeight: '18px' }}>{avatarValue}</span>
-                ) : (
-                  <Robot theme='outline' size={16} />
-                )}
-                <span className='text-14px text-2 hover:text-1'>
-                  {assistant.nameI18n?.[localeKey] || assistant.name}
-                </span>
-              </div>
-            );
-          })}
-        <div
-          data-testid='btn-add-preset'
-          className='flex items-center justify-center h-28px w-28px rd-50% bg-fill-0 hover:bg-fill-2 cursor-pointer b-1 b-dashed select-none transition-colors'
-          style={{ borderWidth: '1px', borderColor: 'color-mix(in srgb, var(--color-border-2) 70%, transparent)' }}
-          onClick={() => navigate('/settings/assistants')}
-        >
-          <Plus theme='outline' size={14} className='line-height-0 text-[var(--color-text-3)]' />
-        </div>
-      </div>
+    <>
+      {assistantPillList}
       {modalTree}
-    </div>
+    </>
   );
 };
 

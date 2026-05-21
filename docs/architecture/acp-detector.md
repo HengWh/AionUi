@@ -281,7 +281,7 @@ which <command>
 /usr/local/bin/npx --yes --prefer-offline @zed-industries/claude-agent-acp@0.21.0
 ```
 
-`@zed-industries/claude-agent-acp` 是由 Zed 维护的 ACP bridge，它在内部负责启动和管理 Claude Code CLI。AionUi 与这个 bridge 通过 stdin/stdout 上的 JSON-RPC (NDJSON) 进行通信。
+`@zed-industries/claude-agent-acp` 是由 Zed 维护的 ACP bridge，它在内部负责启动和管理 Claude Code CLI。NutstoreBot 与这个 bridge 通过 stdin/stdout 上的 JSON-RPC (NDJSON) 进行通信。
 
 ## Phase 1: CLI 路径解析
 
@@ -543,7 +543,7 @@ AcpConnection.disconnect()
 | `AcpAgent`              | `index.ts`                 | 编排连接/认证/会话/消息流程；权限、模型切换       |
 | `AcpConnection`         | `AcpConnection.ts`         | 核心协议：子进程管理、JSON-RPC 收发、session 状态 |
 | `acpConnectors`         | `acpConnectors.ts`         | 各 backend 的 spawn 逻辑、环境准备、npx Phase 1/2 |
-| `AcpAdapter`            | `AcpAdapter.ts`            | ACP session update → AionUi TMessage 格式转换     |
+| `AcpAdapter`            | `AcpAdapter.ts`            | ACP session update → NutstoreBot TMessage 格式转换     |
 | `ApprovalStore`         | `ApprovalStore.ts`         | 会话级 "always allow" 权限缓存                    |
 | `utils`                 | `utils.ts`                 | JSON-RPC stdin 写入、进程终止、文件 I/O           |
 | `mcpSessionConfig`      | `mcpSessionConfig.ts`      | 构建 session/new 的 MCP server 列表               |
@@ -554,7 +554,7 @@ AcpConnection.disconnect()
 
 # @zed-industries/claude-agent-acp 内部深度追踪
 
-> 上文分析了 AionUi 侧如何通过 npx 启动 `@zed-industries/claude-agent-acp`。
+> 上文分析了 NutstoreBot 侧如何通过 npx 启动 `@zed-industries/claude-agent-acp`。
 > 本节深入 bridge 包内部，追踪它如何通过 `claude-code-sdk` 发现并驱动本地 Claude CLI。
 >
 > 源码参考：
@@ -608,7 +608,7 @@ export function runAcp() {
 }
 ```
 
-适配器通过 **stdin/stdout NDJSON** 与上游 ACP client（AionUi / Zed 编辑器等）通信。`AgentSideConnection` 负责 JSON-RPC 分发。
+适配器通过 **stdin/stdout NDJSON** 与上游 ACP client（NutstoreBot / Zed 编辑器等）通信。`AgentSideConnection` 负责 JSON-RPC 分发。
 
 ### Step 3: 适配器如何调用 claude-code-sdk
 
@@ -746,7 +746,7 @@ CLI 输出的消息类型：
 
 ```
 ┌─────────────────────────────────────────────────────┐
-│          AionUi                                     │
+│          NutstoreBot                                     │
 │                                                     │
 │  通过 npx 以子进程方式 spawn 适配器                 │
 │  stdin/stdout NDJSON (JSON-RPC) 通信                │
@@ -785,11 +785,11 @@ CLI 输出的消息类型：
 └─────────────────────────────────────────────────────┘
 ```
 
-## 与上文 AionUi 侧的连接关系
+## 与上文 NutstoreBot 侧的连接关系
 
-AionUi 通过 npx 启动 `claude-agent-acp`（上文 Phase 3），bridge 进程启动后：
+NutstoreBot 通过 npx 启动 `claude-agent-acp`（上文 Phase 3），bridge 进程启动后：
 
-1. AionUi 与 bridge 之间 = **ACP 协议**（上文 Phase 4-8）
+1. NutstoreBot 与 bridge 之间 = **ACP 协议**（上文 Phase 4-8）
 2. bridge 内部调用 `claude-code-sdk` 的 `query()` = **SDK API**（本节 Step 3-4）
 3. SDK spawn `cli.js` 子进程 = **streaming NDJSON**（本节 Step 6-7）
 4. `cli.js` 与 Anthropic API = **HTTPS**
@@ -797,7 +797,7 @@ AionUi 通过 npx 启动 `claude-agent-acp`（上文 Phase 3），bridge 进程�
 整条链路共有 **三层子进程嵌套**：
 
 ```
-AionUi (Electron main)
+NutstoreBot (Electron main)
   → npx claude-agent-acp (Node.js)
     → node cli.js (Claude Code runtime)
       → HTTPS → api.anthropic.com

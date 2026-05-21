@@ -5,11 +5,11 @@
     "star-office": {
       "name": "Star Office"
     },
-    "aionui-home": {
-      "name": "Домашняя AionUi"
+    "nutstorebot-home": {
+      "name": "Домашняя NutstoreBot"
     },
-    "aionui-issues": {
-      "name": "Задачи AionUi"
+    "nutstorebot-issues": {
+      "name": "Задачи NutstoreBot"
     }
   }
 }

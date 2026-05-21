@@ -1,7 +1,7 @@
 # 参考实现分析：acpx (OpenClaw) 与 Zed
 
 > **版本**: v1.1 | **最后更新**: 2026-04-16 | **状态**: Draft
-> **摘要**: 分析 OpenClaw acpx 与 Zed 编辑器的 ACP 架构设计，提取值得借鉴的模式，对比 AionUi 场景差异
+> **摘要**: 分析 OpenClaw acpx 与 Zed 编辑器的 ACP 架构设计，提取值得借鉴的模式，对比 NutstoreBot 场景差异
 > **受众**: ACP 重构实现开发者、新加入团队的开发者
 
 ---
@@ -14,7 +14,7 @@
 - [4. 值得借鉴的设计模式](#4-值得借鉴的设计模式)
 - [5. 可直接复用的模块](#5-可直接复用的模块)
 - [6. 设计理念值得参考但不直接复制的模块](#6-设计理念值得参考但不直接复制的模块)
-- [7. AionUi 与 acpx 的场景差异](#7-aionui-与-acpx-的场景差异)
+- [7. NutstoreBot 与 acpx 的场景差异](#7-nutstorebot-与-acpx-的场景差异)
 - [8. AcpClient 单一所有者模式：从参考实现提炼的核心改进](#8-acpclient-单一所有者模式从参考实现提炼的核心改进)
 - [9. 借鉴总结](#9-借鉴总结)
 - [参考文档](#参考文档)
@@ -25,7 +25,7 @@
 
 [acpx](https://github.com/openclaw/acpx)（v0.5.3）是 OpenClaw 官方的 ACP 命令行客户端工具（公开仓库，可直接访问）。它的 `src/acp/` 目录实现了一个干净的 ACP 协议客户端，职责划分清晰，业务无关的协议层代码质量高。
 
-AionUi 的 ACP 重构选择 acpx 作为参考实现，原因有三：
+NutstoreBot 的 ACP 重构选择 acpx 作为参考实现，原因有三：
 
 1. **同协议**：都是 ACP (Agent Client Protocol) 客户端，面对相同的协议规范和 agent 生态
 2. **代码质量高**：模块职责清晰、纯函数比例高、错误处理完善
@@ -50,14 +50,14 @@ src/acp/
 ├── agent-command.ts           # Agent 命令识别与适配
 ├── agent-session-id.ts        # Session ID 提取
 ├── terminal-manager.ts        # 终端管理器
-└── codex-compat.ts            # Codex 兼容层（Codex 特有的协议适配，AionUi 已有自己的 Codex 适配逻辑，不借鉴）
+└── codex-compat.ts            # Codex 兼容层（Codex 特有的协议适配，NutstoreBot 已有自己的 Codex 适配逻辑，不借鉴）
 ```
 
 ### 2.2 核心设计特点
 
-acpx 的架构有四个突出特点，每一个都对应 AionUi 当前实现的一个弱点：
+acpx 的架构有四个突出特点，每一个都对应 NutstoreBot 当前实现的一个弱点：
 
-| acpx 做法                                                 | AionUi 当前做法                     | 差距               |
+| acpx 做法                                                 | NutstoreBot 当前做法                     | 差距               |
 | --------------------------------------------------------- | ----------------------------------- | ------------------ |
 | 使用 `@agentclientprotocol/sdk` 的 `ClientSideConnection` | 手搓 JSON-RPC ~1,100 行             | 完全缺失 SDK 使用  |
 | `ReadableStream / WritableStream` 传输层抽象              | `stdout.on('data')` 直接 JSON.parse | 无传输抽象、无背压 |
@@ -97,7 +97,7 @@ graph TB
     Client -.->|"使用"| ProcUtils
 ```
 
-关键观察：独立工具模块与 AcpClient 是松耦合的（虚线），它们是纯函数、无状态、无外部依赖，这使得它们可以直接移植到 AionUi。
+关键观察：独立工具模块与 AcpClient 是松耦合的（虚线），它们是纯函数、无状态、无外部依赖，这使得它们可以直接移植到 NutstoreBot。
 
 ---
 
@@ -119,9 +119,9 @@ crates/
 
 ### 3.2 核心设计特点
 
-Zed 的 ACP 实现用 Rust 所有权模型实现了确定性的进程生命周期管理，与 AionUi 当前做法形成鲜明对比：
+Zed 的 ACP 实现用 Rust 所有权模型实现了确定性的进程生命周期管理，与 NutstoreBot 当前做法形成鲜明对比：
 
-| Zed 做法                                                              | AionUi 当前做法                                 | 差距               |
+| Zed 做法                                                              | NutstoreBot 当前做法                                 | 差距               |
 | --------------------------------------------------------------------- | ----------------------------------------------- | ------------------ |
 | `AcpConnection` 单一所有者: child + io_task + wait_task + stderr_task | Connector + Protocol 分离, 无人拥有完整生命周期 | 缺失单一所有者     |
 | Rust 所有权 + Drop trait 保证进程清理                                 | `shutdown()` 手动调用, 容易遗漏                 | 缺乏确定性清理     |
@@ -164,7 +164,7 @@ acpx 使用 `@agentclientprotocol/sdk` 提供的 `ClientSideConnection` 处理 J
 - 全套 TypeScript 类型定义
 - 标准的 JSON-RPC 2.0 消息路由
 
-**启示**：AionUi 应引入同一个 SDK，消除 `AcpConnection` 中 1,100+ 行的手搓代码。SDK 处理的是协议层的机械性工作（消息序列化/反序列化、请求/响应匹配、notification 路由），这些工作没有业务价值，且手搓容易出错。
+**启示**：NutstoreBot 应引入同一个 SDK，消除 `AcpConnection` 中 1,100+ 行的手搓代码。SDK 处理的是协议层的机械性工作（消息序列化/反序列化、请求/响应匹配、notification 路由），这些工作没有业务价值，且手搓容易出错。
 
 ### 4.2 传输层抽象
 
@@ -199,7 +199,7 @@ flowchart LR
 - **normalizeOutputError()**：将提取的错误映射为标准化结构，包含 error code（`RUNTIME | TIMEOUT | NO_SESSION | PERMISSION_DENIED | ...`）、是否可重试 (`retryable`)、来源 (`origin`) 等字段
 - **isRetryablePromptError()**：基于 ACP error code 判断重试可行性（`-32603/-32700` 可重试；auth/session-not-found/permission 不可重试）
 
-**对比 AionUi**：当前实现收到 error response 时只做 `message.error?.message || 'Unknown ACP error'`，丢失了 code 和 data，然后用字符串 `includes()` 匹配来分类。信息在第一步就丢了，后续无论怎么改善分类逻辑都无济于事。
+**对比 NutstoreBot**：当前实现收到 error response 时只做 `message.error?.message || 'Unknown ACP error'`，丢失了 code 和 data，然后用字符串 `includes()` 匹配来分类。信息在第一步就丢了，后续无论怎么改善分类逻辑都无济于事。
 
 ### 4.4 三级优雅关闭
 
@@ -209,7 +209,7 @@ acpx 的 `AcpClient.close()` 实现了三级关闭策略：
 2. **SIGTERM** -- 超时后发送终止信号
 3. **SIGKILL** -- 再超时后强制杀死
 
-AionUi 的 `killChild` 直接从 SIGTERM 开始，缺少 stdin 关闭这个最优雅的阶段。stdin.end() 给了 agent 进程自行清理（保存状态、关闭连接等）的机会，这对会话恢复的可靠性很重要。
+NutstoreBot 的 `killChild` 直接从 SIGTERM 开始，缺少 stdin 关闭这个最优雅的阶段。stdin.end() 给了 agent 进程自行清理（保存状态、关闭连接等）的机会，这对会话恢复的可靠性很重要。
 
 ### 4.5 Tapped Stream 调试机制
 
@@ -219,13 +219,13 @@ acpx 的 `createTappedStream()` 在不修改原始 stream 的情况下插入 inb
 - 记录消息时间戳用于性能分析
 - 触发事件通知（如"收到第一条消息"）
 
-AionUi 当前没有等价机制。当需要调试特定 agent 的协议交互时，只能手动在代码中加 console.log。
+NutstoreBot 当前没有等价机制。当需要调试特定 agent 的协议交互时，只能手动在代码中加 console.log。
 
 ---
 
 ## 5. 可直接复用的模块
 
-以下模块与 acpx 业务逻辑无关，是纯函数或纯数据转换，可直接移植到 AionUi 的新架构中。
+以下模块与 acpx 业务逻辑无关，是纯函数或纯数据转换，可直接移植到 NutstoreBot 的新架构中。
 
 ### 5.1 client-process.ts -- 进程工具
 
@@ -241,7 +241,7 @@ AionUi 当前没有等价机制。当需要调试特定 agent 的协议交互时
 | `isoNow()`                           | ISO 时间戳                                                         |
 | `asAbsoluteCwd(cwd)`                 | `path.resolve` 封装                                                |
 
-**替代 AionUi 的**：`utils.ts` 中的 `waitForProcessExit()`（50ms 轮询）、`isProcessAlive()`（signal 探测）、`acpConnectors.ts` 中的 `cliPath.split(' ')`（不支持引号）。
+**替代 NutstoreBot 的**：`utils.ts` 中的 `waitForProcessExit()`（50ms 轮询）、`isProcessAlive()`（signal 探测）、`acpConnectors.ts` 中的 `cliPath.split(' ')`（不支持引号）。
 
 ### 5.2 jsonrpc.ts -- JSON-RPC 消息校验
 
@@ -256,13 +256,13 @@ AionUi 当前没有等价机制。当需要调试特定 agent 的协议交互时
 | `parsePromptStopReason(message)`            | 从 response.result 提取 `stopReason`                                   |
 | `parseJsonRpcErrorMessage(message)`         | 从 response.error 提取 `message`                                       |
 
-校验内容包括：`jsonrpc: "2.0"` 版本号、`id` 类型（`string | number | null`）、`error` 结构体（`{code: number, message: string}`）等。AionUi 当前完全缺失这类校验。
+校验内容包括：`jsonrpc: "2.0"` 版本号、`id` 类型（`string | number | null`）、`error` 结构体（`{code: number, message: string}`）等。NutstoreBot 当前完全缺失这类校验。
 
 ### 5.3 error-shapes.ts -- ACP 错误提取
 
 约 154 行。核心函数 `extractAcpError()` 递归（最多 5 层）从 `error` / `cause` / `acp` 字段中提取 `{code: number, message: string, data?: unknown}` 格式的 ACP 错误。
 
-这是**最有价值的单个函数**。AionUi 当前收到 error response 时只做 `message.error?.message || 'Unknown ACP error'`，丢失了 code 和 data，导致后续无法按 code 分类错误。`extractAcpError()` 解决了这个信息丢失问题。
+这是**最有价值的单个函数**。NutstoreBot 当前收到 error response 时只做 `message.error?.message || 'Unknown ACP error'`，丢失了 code 和 data，导致后续无法按 code 分类错误。`extractAcpError()` 解决了这个信息丢失问题。
 
 其他函数：
 
@@ -292,7 +292,7 @@ type NormalizedOutputError = {
 - **重试判断**：ACP `-32603`（Internal error）/ `-32700`（Parse error）可重试；auth / session-not-found / permission 不可重试
 - **退出码映射**：error code 到进程退出码的映射（CLI 场景使用）
 
-移植到 AionUi 时，acpx 的 `OutputErrorCode` 需要映射到新架构的 `AcpErrorCode`。主要映射关系：`RUNTIME` -> `AGENT_ERROR`、`TIMEOUT` -> `PROMPT_TIMEOUT`、`NO_SESSION` -> `SESSION_EXPIRED`、`PERMISSION_DENIED` -> `PERMISSION_DENIED`（保持一致）。完整的 `AcpErrorCode` 枚举定义见 [04-type-catalog.md](04-type-catalog.md)。
+移植到 NutstoreBot 时，acpx 的 `OutputErrorCode` 需要映射到新架构的 `AcpErrorCode`。主要映射关系：`RUNTIME` -> `AGENT_ERROR`、`TIMEOUT` -> `PROMPT_TIMEOUT`、`NO_SESSION` -> `SESSION_EXPIRED`、`PERMISSION_DENIED` -> `PERMISSION_DENIED`（保持一致）。完整的 `AcpErrorCode` 枚举定义见 [04-type-catalog.md](04-type-catalog.md)。
 
 ### 5.5 jsonrpc-error.ts -- JSON-RPC 错误响应构建
 
@@ -307,19 +307,19 @@ RUNTIME: -32603;
 USAGE: -32602;
 ```
 
-**替代 AionUi 的**：硬编码 `{ code: -32603, message: ... }`，所有错误都报为 Internal error。
+**替代 NutstoreBot 的**：硬编码 `{ code: -32603, message: ... }`，所有错误都报为 Internal error。
 
 ### 5.6 session-control-errors.ts -- Session 控制错误
 
 约 64 行。包装 `session/set_mode`、`session/set_model`、`session/set_config_option` 的错误，能区分"agent 不支持该方法"（code `-32601`/`-32602`）和其他错误类型。
 
-**替代 AionUi 的**：`setSessionMode` / `setModel` / `setConfigOption` 都是简单 try-catch + `console.warn`，无法区分不同的错误原因。
+**替代 NutstoreBot 的**：`setSessionMode` / `setModel` / `setConfigOption` 都是简单 try-catch + `console.warn`，无法区分不同的错误原因。
 
 ---
 
 ## 6. 设计理念值得参考但不直接复制的模块
 
-以下模块的代码与 acpx 业务逻辑耦合，不能直接复制，但其设计模式值得在 AionUi 新架构中借鉴。
+以下模块的代码与 acpx 业务逻辑耦合，不能直接复制，但其设计模式值得在 NutstoreBot 新架构中借鉴。
 
 ### 6.1 AcpClient 连接管理模式
 
@@ -329,13 +329,13 @@ acpx `AcpClient` 的连接管理有几个亮点：
 - **三级关闭**：如上文 4.4 节所述。
 - **Tapped stream**：如上文 4.5 节所述。
 
-AionUi 的 `handleProcessExit` 做了类似 pending request reject 的事情，但 acpx 的实现更干净（单一入口 `runConnectionRequest`，自动注册/清理）。
+NutstoreBot 的 `handleProcessExit` 做了类似 pending request reject 的事情，但 acpx 的实现更干净（单一入口 `runConnectionRequest`，自动注册/清理）。
 
 ### 6.2 Agent 生命周期观察
 
 `attachAgentLifecycleObservers()` 统一监听 `exit` / `close` / `stdout.close` 三个事件，且只记录第一次退出信息（`recordAgentExit` 幂等），维护 `AgentExitInfo` 快照。
 
-AionUi 只监听了 `exit` 事件。在某些边缘情况下（如 agent 进程被外部 kill），`exit` 事件可能不触发，但 `close` 事件会。监听多个事件并取第一次是更稳健的做法。
+NutstoreBot 只监听了 `exit` 事件。在某些边缘情况下（如 agent 进程被外部 kill），`exit` 事件可能不触发，但 `close` 事件会。监听多个事件并取第一次是更稳健的做法。
 
 ### 6.3 Agent Registry 与两级解析策略
 
@@ -368,13 +368,13 @@ flowchart TD
 
 ---
 
-## 7. AionUi 与 acpx 的场景差异
+## 7. NutstoreBot 与 acpx 的场景差异
 
-acpx 是 CLI 工具，AionUi 是 Electron 桌面应用。两者虽然使用同一协议，但运行环境和产品需求有显著差异，不能盲目照搬。
+acpx 是 CLI 工具，NutstoreBot 是 Electron 桌面应用。两者虽然使用同一协议，但运行环境和产品需求有显著差异，不能盲目照搬。
 
 ### 7.1 关键差异对比
 
-| 维度             | acpx (CLI)                   | AionUi (Electron 桌面应用)                           |
+| 维度             | acpx (CLI)                   | NutstoreBot (Electron 桌面应用)                           |
 | ---------------- | ---------------------------- | ---------------------------------------------------- |
 | **生命周期**     | 单次运行，用完即退           | 长期驻留，用户可能开着好几天                         |
 | **并发 session** | 单 session                   | 多 session 并行（多个对话窗口）                      |
@@ -387,9 +387,9 @@ acpx 是 CLI 工具，AionUi 是 Electron 桌面应用。两者虽然使用同�
 | **多后端**       | 通过命令行参数指定           | 25+ 后端动态发现、注册、切换                         |
 | **状态管理**     | 无显式状态机（CLI 单次运行） | 7 态状态机（D1 决议）                                |
 
-### 7.2 AionUi 必须额外解决的问题
+### 7.2 NutstoreBot 必须额外解决的问题
 
-以下是 acpx 不需要考虑、但 AionUi 必须处理的问题：
+以下是 acpx 不需要考虑、但 NutstoreBot 必须处理的问题：
 
 1. **多 session 管理**：AcpRuntime 维护 `Map<convId, AcpSession>`，处理 session 间的资源隔离和空闲回收
 2. **数据库持久化**：session 状态持久化到 SQLite（`acp_session` 表），支持跨应用重启恢复
@@ -400,7 +400,7 @@ acpx 是 CLI 工具，AionUi 是 Electron 桌面应用。两者虽然使用同�
 
 ### 7.3 acpx 启动策略的借鉴与调整
 
-| 维度          | acpx                              | AionUi 当前                              | AionUi 新架构（调整后）               |
+| 维度          | acpx                              | NutstoreBot 当前                              | NutstoreBot 新架构（调整后）               |
 | ------------- | --------------------------------- | ---------------------------------------- | ------------------------------------- |
 | npx 启动      | 优先本地已安装 -> 兜底 `npm exec` | `npx --prefer-offline` -> 重试           | 内置 bun/bunx，Hub 安装到固定目录     |
 | npx shim 问题 | 直接调用 `npm-cli.js` 绕过        | Windows `chcp` workaround                | 内置 bun 绕过                         |
@@ -408,7 +408,7 @@ acpx 是 CLI 工具，AionUi 是 Electron 桌面应用。两者虽然使用同�
 | 版本管理      | `packageRange` 集中定义           | 版本号散布在常量中                       | Agent 发现层统一管理                  |
 | 平台处理      | DI 注入 `existsSync` 等           | 大量 `process.platform === 'win32'` 分支 | Connector 内部封装平台差异            |
 
-AionUi 的复杂度部分来自桌面应用的现实（用户环境千差万别、npx cache 经常腐败）。新架构通过内置 bun/bunx 和 Hub 固定安装目录两个设计决策，从根源上减少了对 npx 的依赖，使启动策略大幅简化。
+NutstoreBot 的复杂度部分来自桌面应用的现实（用户环境千差万别、npx cache 经常腐败）。新架构通过内置 bun/bunx 和 Hub 固定安装目录两个设计决策，从根源上减少了对 npx 的依赖，使启动策略大幅简化。
 
 ---
 
@@ -470,7 +470,7 @@ acpx 和 Zed 用完全不同的语言和架构，却不约而同地采用了同�
 | `client-process.ts`         | `processUtils.ts`                | 直接移植，补充 gracefulShutdown（三级关闭）                                                     |
 | `jsonrpc.ts`                | SDK 内部处理 + `NdjsonTransport` | 引入 SDK 后大部分校验由 SDK 完成                                                                |
 | `error-shapes.ts`           | `errors/errorExtract.ts`         | 直接移植                                                                                        |
-| `error-normalization.ts`    | `errors/errorNormalize.ts`       | 移植核心逻辑，调整 error code 枚举适配 AionUi                                                   |
+| `error-normalization.ts`    | `errors/errorNormalize.ts`       | 移植核心逻辑，调整 error code 枚举适配 NutstoreBot                                                   |
 | `jsonrpc-error.ts`          | `errors/errorJsonRpc.ts`         | 直接移植                                                                                        |
 | `session-control-errors.ts` | `errors/errorSessionControl.ts`  | 直接移植（Doc 3 文件清单未单独列出，其逻辑已内联到 `AcpProtocol.ts` 和 `errorNormalize.ts` 中） |
 | AcpClient 连接管理          | `infra/AcpClient.ts`             | 合并 Connector + Protocol, 单一所有者                                                           |
@@ -492,9 +492,9 @@ acpx 和 Zed 用完全不同的语言和架构，却不约而同地采用了同�
 
 | acpx / Zed 做法     | 不采纳原因                                                                                                                                                                           |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 两级 agent 解析策略 | AionUi 内置 bun + Hub 固定目录，不需要 node_modules 遍历                                                                                                                             |
-| 单 client 模型      | acpx/Zed 的单 client 服务单 session 模型不直接适用——AionUi 需要多 session 并行。但我们采纳了单一所有者模式：每个 session 对应一个 `AcpClient` 实例，由 `AcpRuntime` 统一管理生命周期 |
-| CLI 交互式权限      | AionUi 使用 GUI 权限卡片，权限流程更复杂（始终允许、超时、多选项）                                                                                                                   |
+| 两级 agent 解析策略 | NutstoreBot 内置 bun + Hub 固定目录，不需要 node_modules 遍历                                                                                                                             |
+| 单 client 模型      | acpx/Zed 的单 client 服务单 session 模型不直接适用——NutstoreBot 需要多 session 并行。但我们采纳了单一所有者模式：每个 session 对应一个 `AcpClient` 实例，由 `AcpRuntime` 统一管理生命周期 |
+| CLI 交互式权限      | NutstoreBot 使用 GUI 权限卡片，权限流程更复杂（始终允许、超时、多选项）                                                                                                                   |
 
 ---
 

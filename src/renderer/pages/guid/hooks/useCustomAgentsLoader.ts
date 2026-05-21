@@ -1,6 +1,6 @@
 /**
  * @license
- * Copyright 2025 AionUi (aionui.com)
+ * Copyright 2025 NutstoreBot (nutstorebot.com)
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -42,14 +42,17 @@ export const useCustomAgentsLoader = ({
         ConfigStorage.get('acp.customAgents'),
         ipcBridge.extensions.getAssistants.invoke().catch(() => [] as Record<string, unknown>[]),
       ]);
+      const enabledPresetAssistants: AcpBackendConfig[] = [];
+      for (const assistant of (presetAssistants || []) as AcpBackendConfig[]) {
+        if (!assistant.isPreset || assistant.enabled === false) continue;
+        if (NSBOT_ONLY_MODE && assistant.presetAgentType !== NSBOT_BACKEND) {
+          enabledPresetAssistants.push({ ...assistant, presetAgentType: NSBOT_BACKEND });
+          continue;
+        }
+        enabledPresetAssistants.push(assistant);
+      }
       const list: AcpBackendConfig[] = [
-        ...((presetAssistants || []) as AcpBackendConfig[])
-          .filter((a) => a.isPreset && a.enabled !== false)
-          .map((assistant) =>
-            NSBOT_ONLY_MODE && assistant.presetAgentType !== NSBOT_BACKEND
-              ? { ...assistant, presetAgentType: NSBOT_BACKEND }
-              : assistant
-          ),
+        ...enabledPresetAssistants,
         ...((userCustomAgents || []) as AcpBackendConfig[]).filter((a) => availableCustomAgentIds.has(a.id)),
       ];
       for (const ext of extAssistants) {

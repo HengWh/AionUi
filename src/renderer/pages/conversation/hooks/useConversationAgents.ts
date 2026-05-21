@@ -1,6 +1,6 @@
 /**
  * @license
- * Copyright 2025 AionUi (aionui.com)
+ * Copyright 2025 NutstoreBot (nutstorebot.com)
  * SPDX-License-Identifier: Apache-2.0
  */
 
@@ -10,7 +10,7 @@ import { ConfigStorage } from '@/common/config/storage';
 import type { AcpBackendConfig } from '@/common/types/acpTypes';
 import { DETECTED_AGENTS_SWR_KEY, fetchDetectedAgents } from '@/renderer/utils/model/agentTypes';
 import type { AvailableAgent } from '@/renderer/utils/model/agentTypes';
-import { NSBOT_ONLY_MODE } from '@/common/config/nsbot';
+import { NSBOT_BACKEND, NSBOT_ONLY_MODE } from '@/common/config/nsbot';
 
 export type UseConversationAgentsResult = {
   /** Detected execution engines (acp, extension, remote, aionrs, gemini, etc.) */
@@ -27,14 +27,15 @@ export type UseConversationAgentsResult = {
  * Convert a preset assistant config into an AvailableAgent shape.
  */
 function configToAvailableAgent(config: AcpBackendConfig): AvailableAgent {
+  const presetAgentType = NSBOT_ONLY_MODE ? NSBOT_BACKEND : config.presetAgentType;
   return {
-    backend: config.presetAgentType || 'gemini',
+    backend: presetAgentType || 'gemini',
     name: config.name,
     customAgentId: config.id,
     isPreset: true,
     context: config.context,
     avatar: config.avatar,
-    presetAgentType: config.presetAgentType,
+    presetAgentType,
   };
 }
 

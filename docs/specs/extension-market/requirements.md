@@ -8,13 +8,13 @@
 
 ### 现状
 
-AionUI 设置页 > Agent > Local Agent 页，APP 启动时自动扫描本地已安装的 CLI backend（Claude Code、Opencode、Kimi 等），将检测到的 agent 展示在列表中供用户使用。
+NutstoreBot 设置页 > Agent > Local Agent 页，APP 启动时自动扫描本地已安装的 CLI backend（Claude Code、Opencode、Kimi 等），将检测到的 agent 展示在列表中供用户使用。
 
 ### 痛点
 
 1. **路径发现失败**：部分用户将 CLI 安装在非默认路径，AcpDetector 的 `which` 命令扫描不到
 2. **必须先装 CLI**：用户需要自行在终端安装 CLI backend（如 `npm install -g @anthropic-ai/claude-code`），APP 才能发现。对非技术用户门槛高
-3. **不知道有哪些可用**：用户不知道 AionUI 支持哪些 agent backend，缺少发现入口
+3. **不知道有哪些可用**：用户不知道 NutstoreBot 支持哪些 agent backend，缺少发现入口
 
 ### 目标
 
@@ -41,7 +41,7 @@ Hub 中展示的 Agent ──── 对应 ──── 一个 Extension (aion-e
 | 来源     | 说明                                                                                    | 网络依赖 |
 | -------- | --------------------------------------------------------------------------------------- | -------- |
 | **内置** | 打包在 APP 资源目录中的 .tgz 包。确保核心 agent（Claude Code、Kimi 等）零网络可见       | 无       |
-| **远程** | 从 GitHub `aionui/hub` 仓库拉取的 index.json 中，存在于远程但不在内置列表中的 extension | 需要网络 |
+| **远程** | 从 GitHub `nutstorebot/hub` 仓库拉取的 index.json 中，存在于远程但不在内置列表中的 extension | 需要网络 |
 
 ### 2.3 Extension 状态
 
@@ -83,10 +83,10 @@ stateDiagram-v2
       "name": "aionext-auggie",
       "displayName": "Augment Code",
       "version": "1.0.0",
-      "description": "Integrates Augment Code as an ACP adapter in AionUi.",
-      "author": "Aionui Official",
+      "description": "Integrates Augment Code as an ACP adapter in NutstoreBot.",
+      "author": "NutstoreBot Official",
       "engines": {
-        "aionui": "^1.0.0"
+        "nutstorebot": "^1.0.0"
       },
       "hubs": ["acpAdapters"],
       "dist": {
@@ -99,10 +99,10 @@ stateDiagram-v2
       "name": "aionext-claude",
       "displayName": "Claude Code",
       "version": "1.0.0",
-      "description": "Integrates Anthropic's Claude Code CLI as an ACP adapter in AionUi.",
-      "author": "Aionui Official",
+      "description": "Integrates Anthropic's Claude Code CLI as an ACP adapter in NutstoreBot.",
+      "author": "NutstoreBot Official",
       "engines": {
-        "aionui": "^1.0.0"
+        "nutstorebot": "^1.0.0"
       },
       "hubs": ["acpAdapters"],
       "dist": {
@@ -124,7 +124,7 @@ extension 的唯一标识由 `name` 字段定义.
 `displayName` 是 UI 展示名称，
 `description` 是简短描述，
 `dist` 包含安装包的路径和完整性校验信息，
-`engines.aionui` 定义了兼容的 AionUI 版本范围，
+`engines.nutstorebot` 定义了兼容的 NutstoreBot 版本范围，
 `hubs` 定义了 extension 的分类标签（本期筛选包含 "acpAdapters" 的项）。
 
 ### 3.2 安装状态推导
@@ -134,7 +134,7 @@ extension 的唯一标识由 `name` 字段定义.
 ```
 判断 Hub extension 的展示状态:
 
-  extension 目录不存在 (~/.aionui/extensions/aionext-xxx/)
+  extension 目录不存在 (~/.nutstorebot/extensions/aionext-xxx/)
     → not_installed (显示 Install)
 
   extension 目录存在 + CLI 已检测到 (AcpDetector)
@@ -152,7 +152,7 @@ extension 的唯一标识由 `name` 字段定义.
 
 | 状态信号           | 数据来源                                         | 说明           |
 | ------------------ | ------------------------------------------------ | -------------- |
-| extension 是否存在 | `ExtensionLoader` 扫描 `~/.aionui/extensions/`   | 已有能力       |
+| extension 是否存在 | `ExtensionLoader` 扫描 `~/.nutstorebot/extensions/`   | 已有能力       |
 | CLI 是否可用       | `AcpDetector` 扫描 `which <command>`             | 已有能力       |
 | 启用/禁用          | `extension-states.json`（`statePersistence.ts`） | 已有能力       |
 | 安装错误信息       | `extension-states.json` 新增 `installError` 字段 | 唯一需要扩展的 |
@@ -253,7 +253,7 @@ Hub 弹窗和主页 Detected Agents 是两个独立视图，数据来源不同�
 ```
 APP 启动
   │
-  ├── 1. ExtensionLoader 扫描 ~/.aionui/extensions/ (现有逻辑)
+  ├── 1. ExtensionLoader 扫描 ~/.nutstorebot/extensions/ (现有逻辑)
   │      → 得到已安装 extension 列表
   │
   ├── 2. AcpDetector 扫描本地 CLI (现有逻辑不变)
@@ -283,13 +283,13 @@ APP 启动
   │      └── 失败 → 状态 → install_failed, 记录错误
   │
   ├── 4. 解压到临时目录
-  │      └── ~/.aionui/extensions/.tmp/aionext-xxx/
+  │      └── ~/.nutstorebot/extensions/.tmp/aionext-xxx/
   │
   ├── 5. 校验 aion-extension.json 合法性
   │      └── 失败 → 清理临时目录, 状态 → install_failed
   │
   ├── 6. 原子移动到正式目录
-  │      └── .tmp/aionext-xxx/ → ~/.aionui/extensions/aionext-xxx/
+  │      └── .tmp/aionext-xxx/ → ~/.nutstorebot/extensions/aionext-xxx/
   │
   ├── 7. 执行 onInstall 钩子 (如 bun add -g @anthropic-ai/claude-code)
   │      ├── 成功 → 继续
@@ -321,7 +321,7 @@ APP 启动
   ├── 4. 执行 onUninstall 钩子 (如 bun remove -g @anthropic-ai/claude-code)
   │      └── 失败 → 仅 warn 日志, 不阻塞卸载
   │
-  ├── 5. 删除 ~/.aionui/extensions/aionext-xxx/ 目录
+  ├── 5. 删除 ~/.nutstorebot/extensions/aionext-xxx/ 目录
   │
   ├── 6. 触发 ExtensionRegistry 热重载
   │
@@ -349,7 +349,7 @@ APP 更新后首次启动
 ```
 用户点击 Retry (在 install_failed 状态)
   │
-  ├── 检查 ~/.aionui/extensions/aionext-xxx/ 是否已存在
+  ├── 检查 ~/.nutstorebot/extensions/aionext-xxx/ 是否已存在
   │   ├── 存在 → 跳过解压, 直接从步骤 7 (onInstall) 开始
   │   └── 不存在 → 从步骤 2 开始完整安装
   │
@@ -389,9 +389,9 @@ AionHub/
 ### 6.2 APP 资源目录
 
 ```
-AionUI.app/Contents/Resources/
+NutstoreBot.app/Contents/Resources/
 └── hub/
-    ├── index.json                   ← 构建 APP 时从 aionui/hub 的 dist/ 复制
+    ├── index.json                   ← 构建 APP 时从 nutstorebot/hub 的 dist/ 复制
     ├── aionext-claude.tgz           ← 内置 extension (bundled: true)
     ├── aionext-kimi.tgz
     └── aionext-opencode.tgz
@@ -400,7 +400,7 @@ AionUI.app/Contents/Resources/
 ### 6.3 用户数据目录
 
 ```
-~/.aionui/
+~/.nutstorebot/
 ├── extensions/                      ← 已安装的 extension
 │   ├── aionext-claude/
 │   │   ├── aion-extension.json
@@ -439,10 +439,10 @@ AionUI.app/Contents/Resources/
 ```
 拉取 remote-index.json
   ├── 优先: GitHub Raw
-  │   https://raw.githubusercontent.com/aionui/hub/main/dist/index.json
+  │   https://raw.githubusercontent.com/nutstorebot/hub/main/dist/index.json
   │
   ├── 备选: jsDelivr CDN
-  │   https://cdn.jsdelivr.net/gh/aionui/hub@main/dist/index.json
+  │   https://cdn.jsdelivr.net/gh/nutstorebot/hub@main/dist/index.json
   │
   ├── 超时: 5s (不阻塞 APP 启动)
   ├── 重试: 1 次
@@ -466,7 +466,7 @@ const detectedAgents = acpDetector.getDetectedAgents();
 // 推导每个 Hub extension 的安装状态
 for (const hubAgent of hubAgents) {
   const cliCommand = hubAgent.contributes.acpAdapters[0]?.cliCommand;
-  const extDir = `~/.aionui/extensions/${hubAgent.name}/`;
+  const extDir = `~/.nutstorebot/extensions/${hubAgent.name}/`;
 
   if (!fs.existsSync(extDir)) {
     hubAgent.status = 'not_installed';
