@@ -699,21 +699,20 @@ const GuidPage: React.FC = () => {
             actionRow={actionRowNode}
           />
 
-          {agentSelection.isPresetAgent && (
-            <AssistantSelectionArea
-              isPresetAgent={agentSelection.isPresetAgent}
-              selectedAgentInfo={agentSelection.selectedAgentInfo}
-              customAgents={agentSelection.customAgents}
-              localeKey={localeKey}
-              currentEffectiveAgentInfo={agentSelection.currentEffectiveAgentInfo}
-              onSelectAssistant={handleSelectAssistant}
-              onSetInput={guidInput.setInput}
-              onFocusInput={guidInput.handleTextareaFocus}
-              onRegisterOpenDetails={(openDetails) => {
-                openAssistantDetailsRef.current = openDetails;
-              }}
-            />
-          )}
+          <AssistantSelectionArea
+            isPresetAgent={agentSelection.isPresetAgent}
+            selectedAgentKey={agentSelection.selectedAgentKey}
+            selectedAgentInfo={agentSelection.selectedAgentInfo}
+            customAgents={agentSelection.customAgents}
+            localeKey={localeKey}
+            currentEffectiveAgentInfo={agentSelection.currentEffectiveAgentInfo}
+            onSelectAssistant={handleSelectAssistant}
+            onSetInput={guidInput.setInput}
+            onFocusInput={guidInput.handleTextareaFocus}
+            onRegisterOpenDetails={(openDetails) => {
+              openAssistantDetailsRef.current = openDetails;
+            }}
+          />
         </div>
       </div>
     </ConfigProvider>

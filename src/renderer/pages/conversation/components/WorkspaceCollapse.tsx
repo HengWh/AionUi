@@ -42,15 +42,15 @@ const WorkspaceCollapse: React.FC<WorkspaceCollapseProps> = ({
       {/* 折叠头部 - 侧栏折叠时隐藏 */}
       {!siderCollapsed && (
         <div
-          className='flex items-center gap-8px h-40px px-10px cursor-pointer hover:bg-[rgba(var(--primary-6),0.14)] rd-8px transition-colors min-w-0'
+          className='flex items-center gap-6px h-34px px-8px cursor-pointer hover:bg-[rgba(var(--primary-6),0.12)] rd-10px transition-colors min-w-0 group/workspace-row'
           onClick={onToggle}
         >
           {/* 展开/收起文件夹图标 — 28px 容器与其他 sider 行对齐 */}
-          <span className='w-28px h-28px flex items-center justify-center shrink-0'>
+          <span className='w-24px h-24px flex items-center justify-center shrink-0 text-t-secondary'>
             {expanded ? (
-              <FolderOpen size={20} className='line-height-0' />
+              <FolderOpen size={18} className='line-height-0' />
             ) : (
-              <FolderClose size={20} className='line-height-0' />
+              <FolderClose size={18} className='line-height-0' />
             )}
           </span>
 
@@ -61,7 +61,11 @@ const WorkspaceCollapse: React.FC<WorkspaceCollapseProps> = ({
 
       {/* 折叠内容 - 子项缩进 20px,使子项 icon 中心落在父级文字起点附近,形成清晰的层级 */}
       {showContent && (
-        <div className={classNames('workspace-collapse-content min-w-0', { 'pl-20px': !siderCollapsed })}>
+        <div
+          className={classNames('workspace-collapse-content min-w-0', {
+            'ml-14px pl-6px': !siderCollapsed,
+          })}
+        >
           {children}
         </div>
       )}

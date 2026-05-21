@@ -1,5 +1,3 @@
-import { ConfigStorage } from '@/common/config/storage';
-import AgentBadge from '@/renderer/components/agent/AgentBadge';
 import type { PresetAssistantInfo } from '@/renderer/hooks/agent/usePresetAssistantInfo';
 import FlexFullContainer from '@/renderer/components/layout/FlexFullContainer';
 import { useLayoutContext } from '@/renderer/hooks/context/LayoutContext';
@@ -17,7 +15,6 @@ import { useTitleRename } from '@/renderer/pages/conversation/hooks/useTitleRena
 import { useWorkspaceCollapse } from '@/renderer/pages/conversation/hooks/useWorkspaceCollapse';
 import { PreviewPanel, usePreviewContext } from '@/renderer/pages/conversation/Preview';
 import { dispatchWorkspaceToggleEvent } from '@/renderer/utils/workspace/workspaceEvents';
-import { ACP_BACKENDS_ALL } from '@/common/types/acpTypes';
 import classNames from 'classnames';
 import { isMacEnvironment, isWindowsEnvironment } from '@/renderer/pages/conversation/utils/detectPlatform';
 import {
@@ -28,7 +25,6 @@ import {
 import { Layout as ArcoLayout } from '@arco-design/web-react';
 import { ExpandLeft, ExpandRight } from '@icon-park/react';
 import React from 'react';
-import useSWR from 'swr';
 import './chat-layout.css';
 
 // headerExtra allows injecting custom actions (e.g., model picker) into the header's right area
@@ -55,7 +51,7 @@ const ChatLayout: React.FC<{
   onRenameTitle?: (newName: string) => Promise<boolean>;
 }> = (props) => {
   const { conversationId, workspacePath } = props;
-  const { backend, presetAssistant, agentName, workspaceEnabled = true } = props;
+  const { workspaceEnabled = true } = props;
   const layout = useLayoutContext();
   const isMacRuntime = isMacEnvironment();
   const isWindowsRuntime = isWindowsEnvironment();
@@ -86,20 +82,6 @@ const ChatLayout: React.FC<{
       updateTabName,
       onRename: props.onRenameTitle,
     });
-
-  // Fetch custom agents config as fallback when agentName is not provided
-  const needCustomFallback = backend === 'custom' && !presetAssistant && !agentName;
-  const { data: customAgents } = useSWR(needCustomFallback ? 'acp.customAgents' : null, () =>
-    ConfigStorage.get('acp.customAgents')
-  );
-
-  // Compute display name with fallback chain
-  const displayName =
-    presetAssistant?.name ||
-    agentName ||
-    (backend === 'custom' && customAgents?.[0]?.name) ||
-    ACP_BACKENDS_ALL[backend as keyof typeof ACP_BACKENDS_ALL]?.name ||
-    backend;
 
   const {
     splitRatio: workspaceSplitRatio,
@@ -203,15 +185,6 @@ const ChatLayout: React.FC<{
         </FlexFullContainer>
         <div className='flex items-center gap-12px shrink-0'>
           {props.headerExtra}
-          {(backend || presetAssistant) && (
-            <AgentBadge
-              backend={backend}
-              agentName={displayName}
-              agentLogo={presetAssistant?.logo}
-              agentLogoIsEmoji={presetAssistant?.isEmoji}
-              assistantId={presetAssistant?.id}
-            />
-          )}
           {isWindowsRuntime && workspaceEnabled && (
             <button
               type='button'

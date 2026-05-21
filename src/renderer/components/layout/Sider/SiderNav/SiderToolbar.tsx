@@ -61,7 +61,8 @@ const SiderToolbar: React.FC<SiderToolbarProps> = ({
         <div
           className={classNames(
             styles.newChatTrigger,
-            'h-40px flex-1 flex items-center justify-start gap-8px px-10px rd-0.5rem cursor-pointer group transition-all bg-transparent text-t-primary hover:bg-fill-3 active:bg-fill-4',
+            'h-40px flex-1 flex items-center justify-start gap-8px px-10px cursor-pointer group transition-all text-t-primary',
+            styles.toolbarPrimary,
             isMobile && 'sider-action-btn-mobile'
           )}
           onClick={onNewChat}

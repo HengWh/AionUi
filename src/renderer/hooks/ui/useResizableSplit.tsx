@@ -27,6 +27,7 @@ interface UseResizableSplitOptions {
   minWidth?: number; // 最小宽度百分比 / Minimum width percentage
   maxWidth?: number; // 最大宽度百分比 / Maximum width percentage
   storageKey?: string; // LocalStorage 存储键名（用于记录偏好） / LocalStorage key for saving user preference
+  getContainerWidth?: (dragHandle: HTMLElement) => number | undefined; // 覆盖拖拽基准宽度 / Override drag base width
 }
 
 /**
@@ -37,7 +38,7 @@ interface UseResizableSplitOptions {
  * @returns 分割比例、拖动句柄和设置函数 / Split ratio, drag handle, and setter function
  */
 export const useResizableSplit = (options: UseResizableSplitOptions = {}) => {
-  const { defaultWidth = 50, minWidth = 20, maxWidth = 80, storageKey } = options;
+  const { defaultWidth = 50, minWidth = 20, maxWidth = 80, storageKey, getContainerWidth } = options;
 
   // 从 LocalStorage 读取保存的比例 / Read saved ratio from LocalStorage
   const getStoredRatio = (): number => {
@@ -93,7 +94,8 @@ export const useResizableSplit = (options: UseResizableSplitOptions = {}) => {
         const dragHandle = event.currentTarget as HTMLElement;
         const parent = dragHandle.parentElement;
         const outerContainer = parent?.parentElement;
-        const containerWidth = outerContainer?.offsetWidth || 0;
+        const overrideContainerWidth = getContainerWidth?.(dragHandle);
+        const containerWidth = overrideContainerWidth || outerContainer?.offsetWidth || 0;
         if (!containerWidth) {
           return;
         }
@@ -215,7 +217,7 @@ export const useResizableSplit = (options: UseResizableSplitOptions = {}) => {
           addWindowEventListener('blur', () => finishDrag())
         );
       },
-    [splitRatio, minWidth, maxWidth, setSplitRatio, dispatchSplitResizeEvent]
+    [splitRatio, minWidth, maxWidth, setSplitRatio, dispatchSplitResizeEvent, getContainerWidth]
   );
 
   const renderHandle = ({

@@ -38,14 +38,6 @@ vi.mock('@/renderer/utils/ui/focus', () => ({
   blurActiveElement: vi.fn(),
 }));
 
-vi.mock('@/renderer/components/layout/Sider/SiderNav/SiderToolbar', () => ({
-  default: () => <div data-testid='sider-toolbar' />,
-}));
-
-vi.mock('@/renderer/components/layout/Sider/SiderNav/SiderSearchEntry', () => ({
-  default: () => <div data-testid='sider-search-entry' />,
-}));
-
 vi.mock('@/renderer/components/layout/Sider/SiderFooter', () => ({
   default: () => <div data-testid='sider-footer' />,
 }));
@@ -64,8 +56,7 @@ describe('Sider hidden entries', () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByTestId('sider-toolbar')).toBeInTheDocument();
-    expect(screen.getByTestId('sider-search-entry')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'conversation.welcome.specifyWorkspace' })).toBeInTheDocument();
     expect(await screen.findByTestId('workspace-grouped-history')).toBeInTheDocument();
     expect(screen.getByTestId('sider-footer')).toBeInTheDocument();
     expect(screen.queryByText('team.sider.title')).not.toBeInTheDocument();

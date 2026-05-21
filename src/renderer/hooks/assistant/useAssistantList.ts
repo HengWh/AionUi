@@ -1,5 +1,6 @@
 import { ipcBridge } from '@/common';
 import { ConfigStorage } from '@/common/config/storage';
+import { NSBOT_BACKEND, NSBOT_ONLY_MODE } from '@/common/config/nsbot';
 import { resolveLocaleKey } from '@/common/utils';
 import {
   isExtensionAssistant as isExtensionAssistantUtil,
@@ -42,8 +43,19 @@ export const useAssistantList = () => {
     try {
       // Read stored assistants from config (includes builtin and user-defined)
       const localAgents: AssistantListItem[] = (await ConfigStorage.get('assistants')) || [];
+      const normalizedLocalAgents =
+        NSBOT_ONLY_MODE &&
+        localAgents.some((assistant) => assistant.isPreset && assistant.presetAgentType !== NSBOT_BACKEND)
+          ? localAgents.map((assistant) =>
+              assistant.isPreset ? { ...assistant, presetAgentType: NSBOT_BACKEND } : assistant
+            )
+          : localAgents;
 
-      const mergedAgents = [...localAgents];
+      if (normalizedLocalAgents !== localAgents) {
+        await ConfigStorage.set('assistants', normalizedLocalAgents);
+      }
+
+      const mergedAgents = [...normalizedLocalAgents];
       for (const extAssistant of normalizedExtAssistants) {
         if (!mergedAgents.some((agent) => agent.id === extAssistant.id)) {
           mergedAgents.push(extAssistant);

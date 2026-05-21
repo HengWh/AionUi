@@ -5,8 +5,11 @@
  */
 
 import type { TChatConversation } from '@/common/config/storage';
+import { ipcBridge } from '@/common';
+import { uuid } from '@/common/utils';
 import DirectorySelectionModal from '@/renderer/components/settings/DirectorySelectionModal';
 import { CronJobIndicator, useCronJobsMap } from '@/renderer/pages/cron';
+import { emitter } from '@/renderer/utils/emitter';
 import { DndContext, DragOverlay, closestCenter } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { Button, Empty, Input, Modal } from '@arco-design/web-react';
@@ -15,7 +18,7 @@ import classNames from 'classnames';
 import { Down, Right } from '@icon-park/react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 
 import WorkspaceCollapse from '../components/WorkspaceCollapse';
 import ConversationRow from './ConversationRow';
@@ -34,10 +37,13 @@ const WorkspaceGroupedHistory: React.FC<WorkspaceGroupedHistoryProps> = ({
   tooltipEnabled = false,
   batchMode = false,
   onBatchModeChange,
+  workspaceOnlyMode = false,
 }) => {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { t } = useTranslation();
   const { getJobStatus, markAsRead, setActiveConversation } = useCronJobsMap();
+  const [creatingWorkspaceConversation, setCreatingWorkspaceConversation] = useState<string | null>(null);
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() => new Set());
   const toggleSection = useCallback((key: string) => {
     setCollapsedSections((prev) => {
@@ -172,6 +178,84 @@ const WorkspaceGroupedHistory: React.FC<WorkspaceGroupedHistoryProps> = ({
   const renderConversation = (conversation: TChatConversation) => {
     const rowProps = getConversationRowProps(conversation);
     return <ConversationRow key={conversation.id} {...rowProps} />;
+  };
+
+  const handleCreateWorkspaceConversation = useCallback(
+    async (sourceConversation: TChatConversation) => {
+      if (creatingWorkspaceConversation) {
+        return;
+      }
+      setCreatingWorkspaceConversation(sourceConversation.id);
+      try {
+        const newConversationId = uuid();
+        const latest = await ipcBridge.conversation.get.invoke({ id: sourceConversation.id }).catch((): null => null);
+        const source = latest || sourceConversation;
+        const createdConversation = await ipcBridge.conversation.createWithConversation.invoke({
+          conversation: {
+            ...source,
+            id: newConversationId,
+            createTime: Date.now(),
+            modifyTime: Date.now(),
+            extra:
+              source.type === 'acp'
+                ? { ...source.extra, acpSessionId: undefined, acpSessionUpdatedAt: undefined }
+                : source.extra,
+          } as TChatConversation,
+        });
+        emitter.emit('chat.history.refresh');
+        void navigate(`/conversation/${createdConversation?.id || newConversationId}`);
+        onSessionClick?.();
+      } catch (error) {
+        console.error('Failed to create workspace conversation:', error);
+      } finally {
+        setCreatingWorkspaceConversation(null);
+      }
+    },
+    [creatingWorkspaceConversation, navigate, onSessionClick, t]
+  );
+
+  const renderTimelineItem = (sectionKey: string, item: (typeof timelineSections)[number]['items'][number]) => {
+    if (item.type === 'workspace' && item.workspaceGroup) {
+      const group = item.workspaceGroup;
+      return (
+        <div key={`${sectionKey}:${group.workspace}`} className='min-w-0'>
+          <WorkspaceCollapse
+            expanded={expandedWorkspaces.includes(group.workspace)}
+            onToggle={() => handleToggleWorkspace(group.workspace)}
+            siderCollapsed={collapsed}
+            header={
+              <div className='flex items-center gap-8px text-13px min-w-0'>
+                <span className='font-medium truncate flex-1 text-t-primary/85 min-w-0'>{group.displayName}</span>
+                {!collapsed && group.conversations.length > 0 && (
+                  <button
+                    type='button'
+                    className='h-20px px-2px flex items-center justify-center text-t-secondary hover:text-t-primary transition-colors shrink-0 bg-transparent border-none outline-none'
+                    title={t('conversation.workspace.createNewConversation')}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void handleCreateWorkspaceConversation(group.conversations[0]);
+                    }}
+                    disabled={creatingWorkspaceConversation !== null}
+                  >
+                    <span className='text-16px leading-none'>+</span>
+                  </button>
+                )}
+              </div>
+            }
+          >
+            <div className={classNames('flex flex-col gap-2px min-w-0', { 'mt-2px': !collapsed })}>
+              {group.conversations.map((conversation) => renderConversation(conversation))}
+            </div>
+          </WorkspaceCollapse>
+        </div>
+      );
+    }
+
+    if (item.type === 'conversation' && item.conversation) {
+      return renderConversation(item.conversation);
+    }
+
+    return null;
   };
 
   // Collect all sortable IDs for the pinned section
@@ -346,25 +430,75 @@ const WorkspaceGroupedHistory: React.FC<WorkspaceGroupedHistoryProps> = ({
       )}
 
       <div>
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
-          onDragCancel={handleDragCancel}
-        >
-          {pinnedConversations.length > 0 && (
-            <div className='mb-8px min-w-0'>
+        {workspaceOnlyMode && (
+          <div className='min-w-0'>
+            {timelineSections.flatMap((section) => section.items).map((item) => renderTimelineItem('workspace', item))}
+          </div>
+        )}
+
+        {!workspaceOnlyMode && (
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onDragCancel={handleDragCancel}
+          >
+            {pinnedConversations.length > 0 && (
+              <div className='mb-10px min-w-0'>
+                {!collapsed && (
+                  <div
+                    className='flex items-center px-8px py-4px cursor-pointer select-none rd-8px transition-colors hover:bg-[rgba(var(--primary-6),0.12)]'
+                    onClick={() => toggleSection('pinned')}
+                  >
+                    <span className='text-11px text-t-secondary font-medium leading-18px uppercase tracking-[0.08em]'>
+                      {t('conversation.history.pinnedSection')}
+                    </span>
+                    <div className='ml-auto h-18px w-18px rd-4px flex items-center justify-center hover:bg-fill-2 transition-all shrink-0 text-t-secondary'>
+                      {collapsedSections.has('pinned') ? (
+                        <Right theme='outline' size={12} />
+                      ) : (
+                        <Down theme='outline' size={12} />
+                      )}
+                    </div>
+                  </div>
+                )}
+                {!collapsedSections.has('pinned') && (
+                  <SortableContext items={pinnedIds} strategy={verticalListSortingStrategy}>
+                    <div className='min-w-0'>
+                      {pinnedConversations.map((conversation) => {
+                        const props = getConversationRowProps(conversation);
+                        return isDragEnabled ? (
+                          <SortableConversationRow key={conversation.id} {...props} />
+                        ) : (
+                          <ConversationRow key={conversation.id} {...props} />
+                        );
+                      })}
+                    </div>
+                  </SortableContext>
+                )}
+              </div>
+            )}
+
+            <DragOverlay dropAnimation={null}>
+              {activeId && activeConversation ? <DragOverlayContent conversation={activeConversation} /> : null}
+            </DragOverlay>
+          </DndContext>
+        )}
+
+        {!workspaceOnlyMode &&
+          timelineSections.map((section) => (
+            <div key={section.timeline} className='mb-10px min-w-0'>
               {!collapsed && (
                 <div
-                  className='flex items-center px-12px py-8px cursor-pointer select-none sticky top-0 z-10 bg-fill-2'
-                  onClick={() => toggleSection('pinned')}
+                  className='flex items-center px-8px py-4px cursor-pointer select-none rd-8px transition-colors hover:bg-[rgba(var(--primary-6),0.12)]'
+                  onClick={() => toggleSection(section.timeline)}
                 >
-                  <span className='text-13px text-t-secondary font-bold leading-20px'>
-                    {t('conversation.history.pinnedSection')}
+                  <span className='text-11px text-t-secondary font-medium leading-18px uppercase tracking-[0.08em]'>
+                    {section.timeline}
                   </span>
-                  <div className='ml-auto h-20px w-20px rd-4px flex items-center justify-center hover:bg-fill-3 transition-all shrink-0 text-t-secondary'>
-                    {collapsedSections.has('pinned') ? (
+                  <div className='ml-auto h-18px w-18px rd-4px flex items-center justify-center hover:bg-fill-2 transition-all shrink-0 text-t-secondary'>
+                    {collapsedSections.has(section.timeline) ? (
                       <Right theme='outline' size={12} />
                     ) : (
                       <Down theme='outline' size={12} />
@@ -372,80 +506,11 @@ const WorkspaceGroupedHistory: React.FC<WorkspaceGroupedHistoryProps> = ({
                   </div>
                 </div>
               )}
-              {!collapsedSections.has('pinned') && (
-                <SortableContext items={pinnedIds} strategy={verticalListSortingStrategy}>
-                  <div className='min-w-0'>
-                    {pinnedConversations.map((conversation) => {
-                      const props = getConversationRowProps(conversation);
-                      return isDragEnabled ? (
-                        <SortableConversationRow key={conversation.id} {...props} />
-                      ) : (
-                        <ConversationRow key={conversation.id} {...props} />
-                      );
-                    })}
-                  </div>
-                </SortableContext>
-              )}
+
+              {!collapsedSections.has(section.timeline) &&
+                section.items.map((item) => renderTimelineItem(section.timeline, item))}
             </div>
-          )}
-
-          <DragOverlay dropAnimation={null}>
-            {activeId && activeConversation ? <DragOverlayContent conversation={activeConversation} /> : null}
-          </DragOverlay>
-        </DndContext>
-
-        {timelineSections.map((section) => (
-          <div key={section.timeline} className='mb-8px min-w-0'>
-            {!collapsed && (
-              <div
-                className='flex items-center px-12px py-8px cursor-pointer select-none sticky top-0 z-10 bg-fill-2'
-                onClick={() => toggleSection(section.timeline)}
-              >
-                <span className='text-13px text-t-secondary font-bold leading-20px'>{section.timeline}</span>
-                <div className='ml-auto h-20px w-20px rd-4px flex items-center justify-center hover:bg-fill-3 transition-all shrink-0 text-t-secondary'>
-                  {collapsedSections.has(section.timeline) ? (
-                    <Right theme='outline' size={12} />
-                  ) : (
-                    <Down theme='outline' size={12} />
-                  )}
-                </div>
-              </div>
-            )}
-
-            {!collapsedSections.has(section.timeline) &&
-              section.items.map((item) => {
-                if (item.type === 'workspace' && item.workspaceGroup) {
-                  const group = item.workspaceGroup;
-                  return (
-                    <div key={group.workspace} className='min-w-0'>
-                      <WorkspaceCollapse
-                        expanded={expandedWorkspaces.includes(group.workspace)}
-                        onToggle={() => handleToggleWorkspace(group.workspace)}
-                        siderCollapsed={collapsed}
-                        header={
-                          <div className='flex items-center gap-8px text-14px min-w-0'>
-                            <span className='font-medium truncate flex-1 text-t-primary min-w-0'>
-                              {group.displayName}
-                            </span>
-                          </div>
-                        }
-                      >
-                        <div className={classNames('flex flex-col gap-2px min-w-0', { 'mt-2px': !collapsed })}>
-                          {group.conversations.map((conversation) => renderConversation(conversation))}
-                        </div>
-                      </WorkspaceCollapse>
-                    </div>
-                  );
-                }
-
-                if (item.type === 'conversation' && item.conversation) {
-                  return renderConversation(item.conversation);
-                }
-
-                return null;
-              })}
-          </div>
-        ))}
+          ))}
       </div>
     </>
   );

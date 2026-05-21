@@ -336,14 +336,14 @@ describe('groupConversationsByWorkspace', () => {
     expect(workspaceGroup?.conversations[2].id).toBe('conv-1'); // 1000
   });
 
-  it('requires both workspace and customWorkspace to group', () => {
+  it('groups as long as workspace exists', () => {
     const conversations: TChatConversation[] = [
       {
         id: 'conv-1',
         title: 'Test 1',
         createdAt: 1000,
         updatedAt: 1000,
-        extra: { workspace: '/path/a' }, // missing customWorkspace
+        extra: { workspace: '/path/a' },
         userMsgCount: 0,
       },
       {
@@ -358,10 +358,12 @@ describe('groupConversationsByWorkspace', () => {
 
     const result = groupConversationsByWorkspace(conversations, mockT);
 
-    // Both should be treated as without workspace
+    // Only the conversation with workspace should be grouped
     expect(result[0].items).toHaveLength(2);
     expect(result[0].items[0].type).toBe('conversation');
-    expect(result[0].items[1].type).toBe('conversation');
+    expect(result[0].items[0].conversation?.id).toBe('conv-2');
+    expect(result[0].items[1].type).toBe('workspace');
+    expect(result[0].items[1].workspaceGroup?.workspace).toBe('/path/a');
   });
 });
 

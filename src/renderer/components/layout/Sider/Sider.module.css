@@ -4,6 +4,86 @@
   position: relative;
 }
 
+.sidebarShell {
+  background: transparent;
+}
+
+.navPanel {
+  border-radius: 12px;
+  background: transparent;
+  padding: 10px;
+  box-sizing: border-box;
+  min-height: 0;
+}
+
+.navPanelCollapsed {
+  padding-inline: 6px;
+}
+
+.brandLogo {
+  display: block;
+  width: 100%;
+  height: 44px;
+  object-fit: contain;
+  object-position: left center;
+  padding: 8px;
+  border-bottom: 0px solid var(--color-border-2);
+}
+
+.brandLogoCollapsed {
+  width: 24px;
+  height: 24px;
+  object-position: center;
+  padding: 0;
+  margin: 2px auto 8px;
+  border-bottom: none;
+}
+
+.addFolderButton {
+  position: relative;
+  z-index: 1;
+  width: 95%;
+  margin-inline: auto;
+  height: 45px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px;
+  box-sizing: border-box;
+  border: 1px dashed var(--color-border-3);
+  border-radius: 12px !important;
+  background: var(--color-bg-1);
+  color: var(--color-text-2);
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+  overflow: visible;
+}
+
+.addFolderButton:hover {
+  border-color: var(--color-border-4);
+  background: var(--color-fill-1);
+  color: var(--color-text-1);
+}
+
+.addFolderButton:active {
+  background: var(--color-fill-2);
+}
+
+.addFolderButtonCollapsed {
+  height: 40px;
+  border-radius: 10px !important;
+  font-size: 0;
+  gap: 0;
+}
+
+.sectionTitle {
+  line-height: 20px;
+}
+
 .newChatIcon {
   transform: translateZ(0);
   transition: transform 0.14s cubic-bezier(0.33, 1, 0.68, 1);
@@ -33,6 +113,7 @@
    Mimics macOS native overlay scrollbars. */
 .scrollArea {
   scrollbar-width: none; /* Firefox */
+  padding-right: 4px;
 }
 
 .scrollArea::-webkit-scrollbar {

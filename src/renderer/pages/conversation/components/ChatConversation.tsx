@@ -8,7 +8,6 @@ import { ipcBridge } from '@/common';
 import type { IProvider, TChatConversation, TProviderWithModel } from '@/common/config/storage';
 import { uuid } from '@/common/utils';
 import addChatIcon from '@/renderer/assets/icons/add-chat.svg';
-import { CronJobManager } from '@/renderer/pages/cron';
 import { usePresetAssistantInfo, resolveAssistantConfigId } from '@/renderer/hooks/agent/usePresetAssistantInfo';
 import { iconColors } from '@/renderer/styles/colors';
 import { Button, Dropdown, Menu, Tooltip, Typography } from '@arco-design/web-react';
@@ -35,12 +34,6 @@ import { usePreviewContext } from '../Preview';
 import StarOfficeMonitorCard from '../platforms/openclaw/StarOfficeMonitorCard.tsx';
 import ConversationSkillsIndicator from './ConversationSkillsIndicator';
 // import SkillRuleGenerator from './components/SkillRuleGenerator'; // Temporarily hidden
-
-/** Check whether a specific skill is loaded for the conversation */
-const hasLoadedSkill = (conversation: TChatConversation | undefined, skillName: string): boolean => {
-  const loadedSkills = (conversation?.extra as { loadedSkills?: Array<{ name: string }> })?.loadedSkills;
-  return loadedSkills?.some((s) => s.name === skillName) ?? false;
-};
 
 const _AssociatedConversation: React.FC<{ conversation_id: string }> = ({ conversation_id }) => {
   const { data } = useSWR(['getAssociateConversation', conversation_id], () =>
@@ -167,13 +160,8 @@ const GeminiConversationPanel: React.FC<{
     sider: <ChatSider conversation={conversation} />,
     headerLeft: <GeminiModelSelector selection={modelSelection} />,
     headerExtra: (
-      <div className='flex items-center gap-8px'>
+      <div className='flex items-center'>
         <ConversationSkillsIndicator conversation={conversation} />
-        <CronJobManager
-          conversationId={conversation.id}
-          cronJobId={conversation.extra?.cronJobId as string | undefined}
-          hasCronSkill={hasLoadedSkill(conversation, 'cron')}
-        />
       </div>
     ),
     workspaceEnabled,
@@ -226,13 +214,8 @@ const AionrsConversationPanel: React.FC<{ conversation: AionrsConversation; slid
     sider: <ChatSider conversation={conversation} />,
     headerLeft: <AionrsModelSelector selection={modelSelection} />,
     headerExtra: (
-      <div className='flex items-center gap-8px'>
+      <div className='flex items-center'>
         <ConversationSkillsIndicator conversation={conversation} />
-        <CronJobManager
-          conversationId={conversation.id}
-          cronJobId={conversation.extra?.cronJobId as string | undefined}
-          hasCronSkill={hasLoadedSkill(conversation, 'cron')}
-        />
       </div>
     ),
     workspaceEnabled,
@@ -424,15 +407,6 @@ const ChatConversation: React.FC<{
         </div>
       )}
       <ConversationSkillsIndicator conversation={conversation} />
-      {conversation && (
-        <div className='shrink-0'>
-          <CronJobManager
-            conversationId={conversation.id}
-            cronJobId={conversation.extra?.cronJobId as string | undefined}
-            hasCronSkill={hasLoadedSkill(conversation, 'cron')}
-          />
-        </div>
-      )}
     </div>
   );
 

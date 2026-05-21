@@ -47,11 +47,12 @@ const ConversationRow: React.FC<ConversationRowProps> = (props) => {
     getJobStatus,
   } = props;
   const { t } = useTranslation();
+  const conversationTitle = conversation.name?.trim() || t('conversation.welcome.newConversation');
   const { info: assistantInfo } = usePresetAssistantInfo(conversation);
   const isPinned = isConversationPinned(conversation);
   const cronStatus = getJobStatus(conversation.id);
   const siderTooltipProps = getSiderTooltipProps(tooltipEnabled);
-  const inlineNameTooltipEnabled = !collapsed && !isMobile && !!conversation.name;
+  const inlineNameTooltipEnabled = !collapsed && !isMobile && Boolean(conversationTitle);
 
   const renderLeadingIcon = () => {
     if (cronStatus !== 'none') {
@@ -111,19 +112,14 @@ const ConversationRow: React.FC<ConversationRowProps> = (props) => {
   };
 
   return (
-    <Tooltip
-      key={conversation.id}
-      {...siderTooltipProps}
-      content={conversation.name || t('conversation.welcome.newConversation')}
-      position='right'
-    >
+    <Tooltip key={conversation.id} {...siderTooltipProps} content={conversationTitle} position='right'>
       <div
         id={'c-' + conversation.id}
         className={classNames(
-          'chat-history__item h-40px rd-8px flex items-center group cursor-pointer relative overflow-hidden shrink-0 conversation-item [&.conversation-item+&.conversation-item]:mt-2px min-w-0 transition-colors',
-          collapsed ? 'justify-center px-0' : 'justify-start gap-8px px-10px',
+          'chat-history__item h-34px rd-10px flex items-center group cursor-pointer relative overflow-hidden shrink-0 conversation-item [&.conversation-item+&.conversation-item]:mt-2px min-w-0 transition-colors',
+          collapsed ? 'justify-center px-0' : 'justify-start gap-6px px-8px',
           {
-            'hover:bg-[rgba(var(--primary-6),0.14)]': !batchMode,
+            'hover:bg-[rgba(var(--primary-6),0.12)]': !batchMode,
             '!bg-active': selected,
             'bg-[rgba(var(--primary-6),0.08)]': batchMode && checked,
           }
@@ -142,17 +138,17 @@ const ConversationRow: React.FC<ConversationRowProps> = (props) => {
             <Checkbox checked={checked} />
           </span>
         )}
-        <span className='w-28px h-28px flex items-center justify-center shrink-0'>
+        <span className='w-22px h-22px flex items-center justify-center shrink-0 text-t-secondary'>
           {isGenerating && !batchMode ? <Spin size={16} /> : renderLeadingIcon()}
         </span>
         <FlexFullContainer
           className={classNames(
-            'h-24px min-w-0 flex-1 collapsed-hidden',
+            'h-22px min-w-0 flex-1 collapsed-hidden',
             isPinned && !isMobile ? siderStyles.pinnedTextSlot : 'pr-18px'
           )}
         >
           <Tooltip
-            content={conversation.name}
+            content={conversationTitle}
             disabled={!inlineNameTooltipEnabled}
             trigger='hover'
             popupVisible={inlineNameTooltipEnabled ? undefined : false}
@@ -163,10 +159,11 @@ const ConversationRow: React.FC<ConversationRowProps> = (props) => {
             <div
               className={classNames(
                 'chat-history__item-name overflow-hidden text-ellipsis block w-full text-14px lh-24px whitespace-nowrap min-w-0 group-hover:text-1',
+                'text-13px lh-22px',
                 selected && !batchMode ? 'text-1 font-medium' : 'text-2'
               )}
             >
-              <span className='block overflow-hidden text-ellipsis whitespace-nowrap'>{conversation.name}</span>
+              <span className='block overflow-hidden text-ellipsis whitespace-nowrap'>{conversationTitle}</span>
             </div>
           </Tooltip>
         </FlexFullContainer>
@@ -180,7 +177,7 @@ const ConversationRow: React.FC<ConversationRowProps> = (props) => {
         {!batchMode && (
           <div
             className={classNames(
-              'absolute right-0px top-0px h-full items-center justify-end !collapsed-hidden pr-8px',
+              'absolute right-0px top-0px h-full items-center justify-end !collapsed-hidden pr-6px',
               {
                 flex: isMobile || menuVisible,
                 'hidden group-hover:flex': !isMobile && !menuVisible,

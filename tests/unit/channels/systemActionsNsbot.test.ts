@@ -88,7 +88,11 @@ describe('SystemActions NSBot defaults', () => {
     vi.clearAllMocks();
     mockProcessConfigGet.mockResolvedValue(undefined);
     mockCreateConversation.mockResolvedValue({ id: 'conv-1' });
-    mockCreateSessionWithConversation.mockResolvedValue({ id: 'session-1', conversationId: 'conv-1', agentType: 'acp' });
+    mockCreateSessionWithConversation.mockResolvedValue({
+      id: 'session-1',
+      conversationId: 'conv-1',
+      agentType: 'acp',
+    });
     mockGetSession.mockReturnValue(null);
     mockGetDetectedAgents.mockReturnValue([
       {

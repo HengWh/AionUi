@@ -1,13 +1,18 @@
 import classNames from 'classnames';
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Message } from '@arco-design/web-react';
+import { FolderOpen } from '@icon-park/react';
+import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { ipcBridge } from '@/common';
 import { usePreviewContext } from '@renderer/pages/conversation/Preview/context/PreviewContext';
 import { cleanupSiderTooltips, getSiderTooltipProps } from '@renderer/utils/ui/siderTooltip';
 import { useAuth } from '@renderer/hooks/context/AuthContext';
 import { useLayoutContext } from '@renderer/hooks/context/LayoutContext';
 import { blurActiveElement } from '@renderer/utils/ui/focus';
 import { useThemeContext } from '@renderer/hooks/context/ThemeContext';
-import { SiderToolbar, SiderSearchEntry } from './SiderNav';
+import nutstoreSidebarLogo from '@/renderer/assets/logos/brand/nutstore-sidebar-logo.png';
+import nutstoreSidebarIcon from '@/renderer/assets/logos/brand/nutstore-sidebar-icon.png';
 import SiderFooter from './SiderFooter';
 import siderStyles from './Sider.module.css';
 
@@ -20,6 +25,7 @@ interface SiderProps {
 }
 
 const Sider: React.FC<SiderProps> = ({ onSessionClick, collapsed = false }) => {
+  const { t } = useTranslation();
   const layout = useLayoutContext();
   const isMobile = layout?.isMobile ?? false;
   const location = useLocation();
@@ -41,18 +47,27 @@ const Sider: React.FC<SiderProps> = ({ onSessionClick, collapsed = false }) => {
     }
   }, [pathname, search, hash]);
 
-  const handleNewChat = () => {
+  const handleAddFolder = useCallback(async () => {
     cleanupSiderTooltips();
     blurActiveElement();
     closePreview();
     setIsBatchMode(false);
-    Promise.resolve(navigate('/guid', { state: { resetAssistant: true } })).catch((error) => {
-      console.error('Navigation failed:', error);
-    });
-    if (onSessionClick) {
-      onSessionClick();
+    try {
+      const dirs = await ipcBridge.dialog.showOpen.invoke({
+        properties: ['openDirectory', 'createDirectory'],
+      });
+      if (!dirs || !dirs[0]) return;
+      await navigate('/guid', {
+        state: { workspace: dirs[0], resetAssistant: true },
+      });
+      if (onSessionClick) {
+        onSessionClick();
+      }
+    } catch (error) {
+      console.error('Failed to select workspace folder:', error);
+      Message.error(t('conversation.workspace.migration.selectFolderError'));
     }
-  };
+  }, [closePreview, navigate, onSessionClick, t]);
 
   const handleSettingsClick = () => {
     cleanupSiderTooltips();
@@ -63,20 +78,13 @@ const Sider: React.FC<SiderProps> = ({ onSessionClick, collapsed = false }) => {
         console.error('Navigation failed:', error);
       });
     } else {
-      Promise.resolve(navigate('/settings/model')).catch((error) => {
+      Promise.resolve(navigate('/settings/system')).catch((error) => {
         console.error('Navigation failed:', error);
       });
     }
     if (onSessionClick) {
       onSessionClick();
     }
-  };
-
-  const handleConversationSelect = () => {
-    cleanupSiderTooltips();
-    blurActiveElement();
-    closePreview();
-    setIsBatchMode(false);
   };
 
   const handleQuickThemeToggle = () => {
@@ -123,10 +131,11 @@ const Sider: React.FC<SiderProps> = ({ onSessionClick, collapsed = false }) => {
     onSessionClick,
     batchMode: isBatchMode,
     onBatchModeChange: setIsBatchMode,
+    workspaceOnlyMode: true,
   };
 
   return (
-    <div className='size-full flex flex-col'>
+    <div className={classNames('size-full flex flex-col', siderStyles.sidebarShell)}>
       {/* Main content area */}
       <div className='flex-1 min-h-0 overflow-hidden'>
         {isSettings ? (
@@ -134,31 +143,35 @@ const Sider: React.FC<SiderProps> = ({ onSessionClick, collapsed = false }) => {
             <SettingsSider collapsed={collapsed} tooltipEnabled={tooltipEnabled} />
           </Suspense>
         ) : (
-          <div className='size-full flex flex-col gap-2px'>
-            <SiderToolbar
-              isMobile={isMobile}
-              isBatchMode={isBatchMode}
-              collapsed={collapsed}
-              siderTooltipProps={siderTooltipProps}
-              onNewChat={handleNewChat}
-              onToggleBatchMode={() => setIsBatchMode((prev) => !prev)}
-            />
-            {/* Search entry */}
-            <SiderSearchEntry
-              isMobile={isMobile}
-              collapsed={collapsed}
-              siderTooltipProps={siderTooltipProps}
-              onConversationSelect={handleConversationSelect}
-              onSessionClick={onSessionClick}
-            />
-            {/* Divider between fixed top nav and scrollable content area */}
+          <div
+            className={classNames('size-full flex flex-col gap-10px', siderStyles.navPanel, {
+              [siderStyles.navPanelCollapsed]: collapsed,
+            })}
+          >
+            <div className='shrink-0'>
+              <img
+                src={collapsed ? nutstoreSidebarIcon : nutstoreSidebarLogo}
+                alt='Nutstore AI'
+                className={classNames(siderStyles.brandLogo, collapsed && siderStyles.brandLogoCollapsed)}
+              />
+            </div>
+            <div className='shrink-0'>
+              <button
+                type='button'
+                className={classNames(siderStyles.addFolderButton, collapsed && siderStyles.addFolderButtonCollapsed)}
+                onClick={() => {
+                  void handleAddFolder();
+                }}
+              >
+                <FolderOpen theme='outline' size='18' className='shrink-0' />
+                {t('conversation.welcome.specifyWorkspace')}
+              </button>
+            </div>
             <div
-              className={classNames(
-                'shrink-0 mt-4px mb-4px h-1px bg-[var(--color-border-2)]',
-                collapsed ? 'mx-6px' : 'mx-10px'
-              )}
-            />
-            {/* Scrollable content: conversation history */}
+              className={classNames('shrink-0 text-13px font-medium text-t-secondary px-4px', siderStyles.sectionTitle)}
+            >
+              {t('common.folder')}
+            </div>
             <div className={classNames('flex-1 min-h-0 overflow-y-auto', siderStyles.scrollArea)}>
               <Suspense fallback={<div className='min-h-200px' />}>
                 <WorkspaceGroupedHistory {...workspaceHistoryProps} />

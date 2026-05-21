@@ -16,6 +16,7 @@ import { promisify } from 'util';
 import { promises as fs, rmSync } from 'fs';
 import os from 'os';
 import path from 'path';
+import { splitCommandLine } from '@process/acp/infra/processUtils';
 import {
   CLAUDE_ACP_NPX_PACKAGE,
   CODEBUDDY_ACP_NPX_PACKAGE,
@@ -122,6 +123,10 @@ function isCodexMetaPackageOptionalDependencyError(errorMessage: string): boolea
     (errorMessage.includes('@zed-industries/codex-acp') &&
       /ERR_MODULE_NOT_FOUND|Cannot find package|Failed to locate .* binary/i.test(errorMessage))
   );
+}
+
+function shouldLaunchWithNode(command: string): boolean {
+  return /\.(?:cjs|mjs|js)$/i.test(command);
 }
 
 // ── Environment helpers ─────────────────────────────────────────────
@@ -304,11 +309,23 @@ export function createGenericSpawnConfig(
     spawnCommand = `chcp 65001 >nul && "${cliPath}"`;
     spawnArgs = effectiveAcpArgs;
   } else {
-    // Unix: simple command or path. If cliPath contains spaces (e.g., "goose acp"),
-    // parse into command + inline args.
-    const parts = cliPath.split(/\s+/);
-    spawnCommand = parts[0];
-    spawnArgs = [...parts.slice(1), ...effectiveAcpArgs];
+    // Unix: support quoted command paths and inline args safely.
+    // Falls back to whitespace split for backward compatibility if parsing fails.
+    let parts: string[];
+    try {
+      parts = splitCommandLine(cliPath);
+    } catch {
+      parts = cliPath.split(/\s+/).filter(Boolean);
+    }
+    const [baseCommand, ...inlineArgs] = parts;
+    // If user points directly to a JS entry file, run via node to avoid ENOEXEC.
+    if (baseCommand && inlineArgs.length === 0 && shouldLaunchWithNode(baseCommand)) {
+      spawnCommand = 'node';
+      spawnArgs = [baseCommand, ...effectiveAcpArgs];
+    } else {
+      spawnCommand = baseCommand;
+      spawnArgs = [...inlineArgs, ...effectiveAcpArgs];
+    }
   }
 
   const options: SpawnOptions = {

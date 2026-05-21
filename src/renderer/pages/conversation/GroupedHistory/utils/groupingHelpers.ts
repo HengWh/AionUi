@@ -39,9 +39,8 @@ export const groupConversationsByWorkspace = (
 
   conversations.forEach((conv) => {
     const workspace = conv.extra?.workspace;
-    const customWorkspace = conv.extra?.customWorkspace;
 
-    if (customWorkspace && workspace) {
+    if (workspace) {
       if (!allWorkspaceGroups.has(workspace)) {
         allWorkspaceGroups.set(workspace, []);
       }

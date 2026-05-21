@@ -200,6 +200,28 @@ describe('createGenericSpawnConfig - Windows path handling', () => {
     expect(config.options).toMatchObject({ shell: false });
   });
 
+  it('parses quoted command paths on non-Windows', () => {
+    setLinuxPlatform();
+    const config = createGenericSpawnConfig('"/opt/my agent/bin/agent" --stdio', '/cwd', ['acp'], undefined, {
+      PATH: '/usr/bin',
+    });
+
+    expect(config.command).toBe('/opt/my agent/bin/agent');
+    expect(config.args).toEqual(['--stdio', 'acp']);
+    expect(config.options).toMatchObject({ shell: false });
+  });
+
+  it('uses node runtime for direct js entry paths on non-Windows', () => {
+    setLinuxPlatform();
+    const config = createGenericSpawnConfig('/tmp/custom-agent/index.js', '/cwd', ['--acp'], undefined, {
+      PATH: '/usr/bin',
+    });
+
+    expect(config.command).toBe('node');
+    expect(config.args).toEqual(['/tmp/custom-agent/index.js', '--acp']);
+    expect(config.options).toMatchObject({ shell: false });
+  });
+
   it('wraps cliPath with chcp 65001 and quotes on Windows', () => {
     setWindowsPlatform();
     const config = createGenericSpawnConfig('goose', 'C:\\cwd', ['acp'], undefined, { PATH: 'C:\\Windows' });

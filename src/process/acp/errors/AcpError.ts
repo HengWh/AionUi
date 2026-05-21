@@ -43,7 +43,13 @@ export class AgentSpawnError extends AcpError {
     public readonly agentCommand: string,
     cause?: unknown
   ) {
-    const msg = `Failed to spawn agent "${agentCommand}": ${cause instanceof Error ? cause.message : String(cause)}`;
+    const spawnMessage = cause instanceof Error ? cause.message : String(cause);
+    const errno = (cause as NodeJS.ErrnoException | undefined)?.code;
+    const hint =
+      errno === 'ENOEXEC'
+        ? ' The target is not a valid executable format. If this is a script, use an explicit runtime (e.g. `node script.js`) or add a shebang and execute permission.'
+        : '';
+    const msg = `Failed to spawn agent "${agentCommand}": ${spawnMessage}${hint}`;
     super('CONNECTION_FAILED', msg, { cause, retryable: true });
     this.name = 'AgentSpawnError';
   }

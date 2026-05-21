@@ -4,21 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ipcBridge } from '@/common';
-import { CUSTOM_AVATAR_IMAGE_MAP } from '@/renderer/pages/guid/constants';
-import { getAgentLogo } from '@/renderer/utils/model/agentLogo';
-import { emitter } from '@/renderer/utils/emitter';
 import { cleanupSiderTooltips } from '@/renderer/utils/ui/siderTooltip';
-import { updateWorkspaceTime } from '@/renderer/utils/workspace/workspaceHistory';
-import { Dropdown, Menu, Message, Tag } from '@arco-design/web-react';
-import { Close, Plus, Robot } from '@icon-park/react';
+import { Dropdown, Menu } from '@arco-design/web-react';
+import { Close } from '@icon-park/react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { useConversationTabs } from '../hooks/ConversationTabsContext';
-import { useConversationAgents } from '../hooks/useConversationAgents';
-import { applyDefaultConversationName } from '../utils/newConversationName';
-import { buildCliAgentParams, buildPresetAssistantParams } from '../utils/createConversationParams';
 import { useLayoutContext } from '@/renderer/hooks/context/LayoutContext';
 import { iconColors } from '@/renderer/styles/colors';
 
@@ -74,30 +66,12 @@ const ConversationTabView: React.FC<ConversationTabViewProps> = ({
   );
 };
 
-interface CreateConversationTriggerProps {
-  disabled: boolean;
-  title: string;
-  menu: React.ReactNode;
-}
-
-const CreateConversationTrigger: React.FC<CreateConversationTriggerProps> = ({ disabled, title, menu }) => (
-  <Dropdown droplist={menu} trigger='click' position='bl' disabled={disabled}>
-    <div
-      className={`flex items-center justify-center w-40px h-40px shrink-0 transition-colors duration-200 ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-[var(--fill-2)]'}`}
-      style={{ borderLeft: '1px solid var(--border-base)' }}
-      title={title}
-    >
-      <Plus theme='outline' size='16' fill={iconColors.primary} strokeWidth={3} />
-    </div>
-  </Dropdown>
-);
-
 /**
  * 会话 Tabs 栏组件
  * Conversation tabs bar component
  *
- * 显示所有打开的会话 tabs，支持切换、关闭和新建会话
- * Displays all open conversation tabs, supports switching, closing, and creating new conversations
+ * 显示所有打开的会话 tabs，支持切换和关闭
+ * Displays all open conversation tabs, supports switching and closing
  */
 const ConversationTabs: React.FC = () => {
   const layout = useLayoutContext();
@@ -111,16 +85,11 @@ const ConversationTabs: React.FC = () => {
     closeTabsToLeft,
     closeTabsToRight,
     closeOtherTabs,
-    openTab,
   } = useConversationTabs();
   const navigate = useNavigate();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const tabsContainerRef = useRef<HTMLDivElement>(null);
   const [tabFadeState, setTabFadeState] = useState<TabFadeState>({ left: false, right: false });
-
-  const { cliAgents, presetAssistants, isLoading } = useConversationAgents();
-  const defaultConversationName = t('conversation.welcome.newConversation');
-  const isCreatingRef = useRef(false);
 
   // 更新 Tab 溢出状态
   const updateTabOverflow = useCallback(() => {
@@ -194,134 +163,6 @@ const ConversationTabs: React.FC = () => {
     [closeTab, openTabs.length, activeTabId, navigate]
   );
 
-  // 创建新会话 - 通过下拉菜单选择 Agent/助手后创建
-  const handleCreateConversation = useCallback(
-    async (key: string) => {
-      if (isCreatingRef.current) return;
-      isCreatingRef.current = true;
-
-      const currentTab = openTabs.find((tab) => tab.id === activeTabId);
-      if (!currentTab?.workspace) {
-        isCreatingRef.current = false;
-        void navigate('/guid');
-        return;
-      }
-
-      const workspace = currentTab.workspace;
-
-      try {
-        // [BUG-3] Build params inside try block: getDefaultGeminiModel() may throw if no model configured
-        let params;
-
-        if (key.startsWith('cli:')) {
-          const backend = key.slice(4);
-          // [BUG-6] Null check: find() may return undefined
-          const agent = cliAgents.find((a) => a.backend === backend);
-          if (!agent) {
-            Message.error(t('conversation.createFailed'));
-            return;
-          }
-          params = await buildCliAgentParams(agent, workspace);
-        } else if (key.startsWith('preset:')) {
-          const assistantId = key.slice(7);
-          // [BUG-6] Null check: find() may return undefined
-          const agent = presetAssistants.find((a) => a.customAgentId === assistantId);
-          if (!agent) {
-            Message.error(t('conversation.createFailed'));
-            return;
-          }
-          params = await buildPresetAssistantParams(agent, workspace, i18n.language);
-        } else {
-          return;
-        }
-
-        // Use conversation.create (calls ConversationService) not createWithConversation (direct DB insert)
-        const newConversation = await ipcBridge.conversation.create.invoke(
-          applyDefaultConversationName(params, defaultConversationName)
-        );
-
-        // [BUG-5] Order matters: closeAllTabs() must come before openTab() to prevent append behavior
-        closeAllTabs();
-        updateWorkspaceTime(workspace);
-        openTab(newConversation);
-        void navigate(`/conversation/${newConversation.id}`);
-        emitter.emit('chat.history.refresh');
-      } catch (error) {
-        // [BUG-3] Unified catch: handles both param building errors (getDefaultGeminiModel) and IPC errors
-        console.error('Failed to create conversation:', error);
-        Message.error(t('conversation.createFailed'));
-      } finally {
-        isCreatingRef.current = false;
-      }
-    },
-    [
-      navigate,
-      openTabs,
-      activeTabId,
-      cliAgents,
-      presetAssistants,
-      closeAllTabs,
-      openTab,
-      t,
-      i18n.language,
-      defaultConversationName,
-    ]
-  );
-
-  // 渲染 Agent 下拉菜单
-  const renderAgentDropdownMenu = useCallback(() => {
-    return (
-      <Menu onClickMenuItem={(key) => void handleCreateConversation(key)}>
-        {cliAgents.length > 0 && (
-          <Menu.ItemGroup title={t('conversation.dropdown.cliAgents')}>
-            {cliAgents.map((agent) => {
-              const logo = getAgentLogo(agent.backend);
-              return (
-                <Menu.Item key={`cli:${agent.backend}`}>
-                  <div className='flex items-center gap-8px'>
-                    {logo ? (
-                      <img src={logo} alt={agent.name} style={{ width: 16, height: 16, objectFit: 'contain' }} />
-                    ) : (
-                      <Robot size='16' />
-                    )}
-                    <span>{agent.name}</span>
-                    {agent.isExtension && (
-                      <Tag size='small' color='arcoblue'>
-                        ext
-                      </Tag>
-                    )}
-                  </div>
-                </Menu.Item>
-              );
-            })}
-          </Menu.ItemGroup>
-        )}
-        {presetAssistants.length > 0 && (
-          <Menu.ItemGroup title={t('conversation.dropdown.presetAssistants')}>
-            {presetAssistants.map((agent) => {
-              const avatarImage = agent.avatar ? CUSTOM_AVATAR_IMAGE_MAP[agent.avatar] : undefined;
-              const isEmoji = agent.avatar && !avatarImage && !agent.avatar.endsWith('.svg');
-              return (
-                <Menu.Item key={`preset:${agent.customAgentId}`}>
-                  <div className='flex items-center gap-8px'>
-                    {avatarImage ? (
-                      <img src={avatarImage} alt={agent.name} style={{ width: 16, height: 16, objectFit: 'contain' }} />
-                    ) : isEmoji ? (
-                      <span style={{ fontSize: 14, lineHeight: '16px' }}>{agent.avatar}</span>
-                    ) : (
-                      <Robot size='16' />
-                    )}
-                    <span>{agent.name}</span>
-                  </div>
-                </Menu.Item>
-              );
-            })}
-          </Menu.ItemGroup>
-        )}
-      </Menu>
-    );
-  }, [cliAgents, presetAssistants, handleCreateConversation, t]);
-
   // 生成右键菜单内容
   const getContextMenu = useCallback(
     (tabId: string) => {
@@ -378,8 +219,6 @@ const ConversationTabs: React.FC = () => {
     return null;
   }
 
-  const isDropdownDisabled = isLoading || (!cliAgents.length && !presetAssistants.length);
-
   return (
     <div className='relative shrink-0 bg-2 min-h-40px'>
       <div className='relative flex items-center h-40px w-full border-t border-x border-solid border-[color:var(--border-base)]'>
@@ -402,13 +241,6 @@ const ConversationTabs: React.FC = () => {
           ))}
         </div>
 
-        {/* 新建会话按钮 - 点击显示 Agent 下拉选择 */}
-        <CreateConversationTrigger
-          disabled={isDropdownDisabled}
-          title={t('conversation.workspace.createNewConversation')}
-          menu={renderAgentDropdownMenu()}
-        />
-
         {/* 左侧渐变指示器 */}
         {showLeftFade && (
           <div className='pointer-events-none absolute left-0 top-0 bottom-0 w-32px [background:linear-gradient(90deg,var(--bg-2)_0%,transparent_100%)]' />
@@ -416,7 +248,7 @@ const ConversationTabs: React.FC = () => {
 
         {/* 右侧渐变指示器 */}
         {showRightFade && (
-          <div className='pointer-events-none absolute right-40px top-0 bottom-0 w-32px [background:linear-gradient(270deg,var(--bg-2)_0%,transparent_100%)]' />
+          <div className='pointer-events-none absolute right-0 top-0 bottom-0 w-32px [background:linear-gradient(270deg,var(--bg-2)_0%,transparent_100%)]' />
         )}
       </div>
     </div>

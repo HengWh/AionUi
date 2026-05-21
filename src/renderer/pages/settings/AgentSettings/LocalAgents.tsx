@@ -18,7 +18,9 @@ const LocalAgents: React.FC = () => {
   const { data: detectedAgents } = useSWR('acp.agents.available.settings', async () => {
     const result = await ipcBridge.acpConversation.getAvailableAgents.invoke();
     if (!result.success || !result.data) return [];
-    return result.data.filter((agent) => agent.backend === NSBOT_BACKEND && agent.customAgentId === NSBOT_CUSTOM_AGENT_ID);
+    return result.data.filter(
+      (agent) => agent.backend === NSBOT_BACKEND && agent.customAgentId === NSBOT_CUSTOM_AGENT_ID
+    );
   });
 
   const nsbotAgent = detectedAgents?.[0] || {

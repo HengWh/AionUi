@@ -59,6 +59,7 @@ const ConversationSkillsIndicator: React.FC<ConversationSkillsIndicatorProps> = 
         className='inline-flex items-center gap-4px rounded-full px-8px py-2px bg-2 cursor-pointer'
         data-testid='skills-indicator'
       >
+        <span className='text-13px text-t-primary lh-[1]'>{t('settings.assistantSkills')}</span>
         <Lightning theme='filled' size={14} fill={iconColors.primary} strokeWidth={2} style={{ lineHeight: 0 }} />
         <span className='text-13px text-t-primary lh-[1]' data-testid='skills-indicator-count'>
           {loadedSkills.length}

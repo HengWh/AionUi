@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import classNames from 'classnames';
 import ConversationSearchPopover from '@renderer/pages/conversation/GroupedHistory/ConversationSearchPopover';
 import type { SiderTooltipProps } from '@renderer/utils/ui/siderTooltip';
+import styles from '../Sider.module.css';
 
 interface SiderSearchEntryProps {
   isMobile: boolean;
@@ -51,7 +52,7 @@ const SiderSearchEntry: React.FC<SiderSearchEntryProps> = ({
           onConversationSelect={onConversationSelect}
           label={t('conversation.historySearch.shortTitle')}
           fullWidth
-          buttonClassName={classNames(isMobile && 'sider-action-btn-mobile')}
+          buttonClassName={classNames(styles.searchEntryButton, isMobile && 'sider-action-btn-mobile')}
         />
       </div>
     </Tooltip>

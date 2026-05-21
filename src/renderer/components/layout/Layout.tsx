@@ -22,6 +22,7 @@ import { useMultiAgentDetection } from '@renderer/hooks/agent/useMultiAgentDetec
 import { processCustomCss } from '@renderer/utils/theme/customCssProcessor';
 import { cleanupSiderTooltips } from '@renderer/utils/ui/siderTooltip';
 import { useConversationShortcuts } from '@renderer/hooks/ui/useConversationShortcuts';
+import { useResizableSplit } from '@renderer/hooks/ui/useResizableSplit';
 import { isElectronDesktop } from '@renderer/utils/platform';
 import { computeCssSyncDecision, resolveCssByActiveTheme } from '@renderer/utils/theme/themeCssSync';
 import '@renderer/styles/layout.css';
@@ -58,10 +59,11 @@ const useDebug = () => {
 
 const UpdateModal = React.lazy(() => import('@/renderer/components/settings/UpdateModal'));
 
-const DEFAULT_SIDER_WIDTH = 250;
+const DEFAULT_SIDER_WIDTH = 280;
 const DESKTOP_COLLAPSED_WIDTH = 64;
-const SIDER_DRAG_SNAP_THRESHOLD = Math.round((DEFAULT_SIDER_WIDTH + DESKTOP_COLLAPSED_WIDTH) / 2);
-const SIDER_DRAG_HYSTERESIS = 6;
+const MIN_DESKTOP_SIDER_WIDTH = 240;
+const MAX_DESKTOP_SIDER_WIDTH = 420;
+const SIDER_RATIO_STORAGE_KEY = 'aionui.layout.sider.ratio';
 const MOBILE_SIDER_WIDTH_RATIO = 0.67;
 const MOBILE_SIDER_MIN_WIDTH = 260;
 const MOBILE_SIDER_MAX_WIDTH = 420;
@@ -101,13 +103,23 @@ const Layout: React.FC<{
   useConversationShortcuts({ navigate });
   const location = useLocation();
   const workspaceAvailable = location.pathname.startsWith('/conversation/');
-  const collapsedRef = useRef(collapsed);
   const lastCssRef = useRef('');
   const lastUiCssUpdateAtRef = useRef(0);
-  const dragStateRef = useRef<{ active: boolean; startX: number; startWidth: number }>({
-    active: false,
-    startX: 0,
-    startWidth: DEFAULT_SIDER_WIDTH,
+
+  const viewportWidthSafe = Math.max(1, viewportWidth);
+  const desktopMinRatio = (MIN_DESKTOP_SIDER_WIDTH / viewportWidthSafe) * 100;
+  const desktopMaxRatio = (MAX_DESKTOP_SIDER_WIDTH / viewportWidthSafe) * 100;
+  const desktopDefaultRatio = (DEFAULT_SIDER_WIDTH / viewportWidthSafe) * 100;
+  const clampedDefaultRatio = Math.max(desktopMinRatio, Math.min(desktopMaxRatio, desktopDefaultRatio));
+  const { splitRatio: desktopSiderRatio, createDragHandle: createSiderDragHandle } = useResizableSplit({
+    defaultWidth: clampedDefaultRatio,
+    minWidth: desktopMinRatio,
+    maxWidth: desktopMaxRatio,
+    storageKey: SIDER_RATIO_STORAGE_KEY,
+    getContainerWidth: (dragHandle) => {
+      const rootLayout = dragHandle.closest('.layout') as HTMLElement | null;
+      return rootLayout?.clientWidth || window.innerWidth;
+    },
   });
 
   const loadAndHealCustomCss = useCallback(async () => {
@@ -259,11 +271,11 @@ const Layout: React.FC<{
 
   // 进入移动端后立即折叠 / Collapse immediately when switching to mobile
   useEffect(() => {
-    if (!isMobile || collapsedRef.current) {
+    if (!isMobile || collapsed) {
       return;
     }
     setCollapsed(true);
-  }, [isMobile]);
+  }, [collapsed, isMobile]);
 
   // 清理侧栏 Tooltip 残留节点，避免移动端路由切换后浮层卡在左上角
   useEffect(() => {
@@ -342,64 +354,18 @@ const Layout: React.FC<{
     };
   }, [navigate]);
 
+  const desktopSiderWidth = Math.round((desktopSiderRatio / 100) * viewportWidthSafe);
+  const clampedDesktopSiderWidth = Math.max(
+    MIN_DESKTOP_SIDER_WIDTH,
+    Math.min(MAX_DESKTOP_SIDER_WIDTH, desktopSiderWidth)
+  );
+
   const siderWidth = isMobile
     ? Math.max(
         MOBILE_SIDER_MIN_WIDTH,
         Math.min(MOBILE_SIDER_MAX_WIDTH, Math.round(viewportWidth * MOBILE_SIDER_WIDTH_RATIO))
       )
-    : DEFAULT_SIDER_WIDTH;
-  useEffect(() => {
-    collapsedRef.current = collapsed;
-  }, [collapsed]);
-
-  const beginSiderResizeDrag = useCallback(
-    (event: React.MouseEvent<HTMLDivElement>) => {
-      if (isMobile) return;
-      event.preventDefault();
-      dragStateRef.current = {
-        active: true,
-        startX: event.clientX,
-        startWidth: collapsedRef.current ? DESKTOP_COLLAPSED_WIDTH : DEFAULT_SIDER_WIDTH,
-      };
-      document.body.style.cursor = 'col-resize';
-      document.body.style.userSelect = 'none';
-    },
-    [isMobile]
-  );
-
-  useEffect(() => {
-    const handleMouseMove = (event: MouseEvent) => {
-      const dragState = dragStateRef.current;
-      if (!dragState.active) return;
-
-      const draggedWidth = dragState.startWidth + (event.clientX - dragState.startX);
-      // Add a small hysteresis zone to avoid rapid toggling near the snap threshold.
-      const shouldCollapse = collapsedRef.current
-        ? draggedWidth < SIDER_DRAG_SNAP_THRESHOLD + SIDER_DRAG_HYSTERESIS
-        : draggedWidth <= SIDER_DRAG_SNAP_THRESHOLD - SIDER_DRAG_HYSTERESIS;
-      if (shouldCollapse !== collapsedRef.current) {
-        setCollapsed(shouldCollapse);
-      }
-    };
-
-    const endDrag = () => {
-      if (!dragStateRef.current.active) return;
-      dragStateRef.current.active = false;
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-    };
-
-    const handleBlur = () => endDrag();
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', endDrag);
-    window.addEventListener('blur', handleBlur);
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', endDrag);
-      window.removeEventListener('blur', handleBlur);
-      endDrag();
-    };
-  }, []);
+    : clampedDesktopSiderWidth;
 
   const siderStyle = isMobile
     ? {
@@ -435,62 +401,35 @@ const Layout: React.FC<{
               })}
               style={siderStyle}
             >
-              <ArcoLayout.Header
-                className={classNames(
-                  'flex items-center justify-start py-8px px-16px pl-20px gap-12px layout-sider-header',
-                  isMobile && 'layout-sider-header--mobile',
-                  {
-                    'cursor-pointer group ': collapsed,
-                  }
-                )}
-              >
-                <div
-                  className={classNames('bg-black shrink-0 size-40px relative rd-0.5rem', {
-                    '!size-24px': collapsed,
-                  })}
-                  onClick={onClick}
+              {isMobile && (
+                <ArcoLayout.Header
+                  className={classNames(
+                    'flex items-center justify-start py-8px px-16px pl-20px gap-12px layout-sider-header layout-sider-header--mobile',
+                    {
+                      'cursor-pointer group ': collapsed,
+                    }
+                  )}
                 >
-                  <svg
-                    className={classNames('w-5.5 h-5.5 absolute inset-0 m-auto', {
-                      ' scale-140': !collapsed,
-                    })}
-                    viewBox='0 0 80 80'
-                    fill='none'
-                  >
-                    <path
-                      key='logo-path-1'
-                      d='M40 20 Q38 22 25 40 Q23 42 26 42 L30 42 Q32 40 40 30 Q48 40 50 42 L54 42 Q57 42 55 40 Q42 22 40 20'
-                      fill='white'
-                    ></path>
-                    <circle key='logo-circle' cx='40' cy='46' r='3' fill='white'></circle>
-                    <path
-                      key='logo-path-2'
-                      d='M18 50 Q40 70 62 50'
-                      stroke='white'
-                      strokeWidth='3.5'
-                      fill='none'
-                      strokeLinecap='round'
-                    ></path>
-                  </svg>
-                </div>
-                <div className='flex-1 text-20px text-1 collapsed-hidden font-bold'>AionUi</div>
-                {isMobile && !collapsed && (
-                  <button
-                    type='button'
-                    className='app-titlebar__button'
-                    onClick={() => setCollapsed(true)}
-                    aria-label='Collapse sidebar'
-                  >
-                    {collapsed ? (
-                      <MenuUnfold theme='outline' size='18' fill='currentColor' />
-                    ) : (
-                      <MenuFold theme='outline' size='18' fill='currentColor' />
-                    )}
-                  </button>
-                )}
-                {/* 侧栏折叠改由标题栏统一控制 / Sidebar folding handled by Titlebar toggle */}
-              </ArcoLayout.Header>
-              <ArcoLayout.Content className='pt-8px px-8px pb-0 layout-sider-content'>
+                  <div className='flex-1 collapsed-hidden' onDoubleClick={onClick} />
+                  {!collapsed && (
+                    <button
+                      type='button'
+                      className='app-titlebar__button'
+                      onClick={() => setCollapsed(true)}
+                      aria-label='Collapse sidebar'
+                    >
+                      {collapsed ? (
+                        <MenuUnfold theme='outline' size='18' fill='currentColor' />
+                      ) : (
+                        <MenuFold theme='outline' size='18' fill='currentColor' />
+                      )}
+                    </button>
+                  )}
+                </ArcoLayout.Header>
+              )}
+              <ArcoLayout.Content
+                className={classNames('px-8px pb-0 layout-sider-content', isMobile ? 'pt-8px' : 'pt-0')}
+              >
                 {React.isValidElement(sider)
                   ? React.cloneElement(sider, {
                       onSessionClick: () => {
@@ -501,16 +440,11 @@ const Layout: React.FC<{
                     } as any)
                   : sider}
               </ArcoLayout.Content>
-              {!isMobile && (
-                <div
-                  className='absolute top-0 h-full w-8px z-20 cursor-col-resize group'
-                  style={{ right: '-4px' }}
-                  onMouseDown={beginSiderResizeDrag}
-                  aria-hidden='true'
-                >
-                  <div className='absolute top-0 left-1/2 h-full w-1px -translate-x-1/2 bg-transparent group-hover:bg-[var(--color-border-2)] transition-colors duration-150' />
-                </div>
-              )}
+              {!isMobile &&
+                createSiderDragHandle({
+                  className: 'absolute top-0 bottom-0 right-0 z-20',
+                  linePlacement: 'end',
+                })}
             </ArcoLayout.Sider>
 
             <ArcoLayout.Content

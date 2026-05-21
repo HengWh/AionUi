@@ -6,6 +6,7 @@
 
 import { ipcBridge } from '@/common';
 import { ConfigStorage } from '@/common/config/storage';
+import { NSBOT_BACKEND, NSBOT_ONLY_MODE } from '@/common/config/nsbot';
 import type { AcpBackendConfig } from '../types';
 import { DETECTED_AGENTS_SWR_KEY } from '@/renderer/utils/model/agentTypes';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -42,7 +43,13 @@ export const useCustomAgentsLoader = ({
         ipcBridge.extensions.getAssistants.invoke().catch(() => [] as Record<string, unknown>[]),
       ]);
       const list: AcpBackendConfig[] = [
-        ...((presetAssistants || []) as AcpBackendConfig[]).filter((a) => a.isPreset),
+        ...((presetAssistants || []) as AcpBackendConfig[])
+          .filter((a) => a.isPreset && a.enabled !== false)
+          .map((assistant) =>
+            NSBOT_ONLY_MODE && assistant.presetAgentType !== NSBOT_BACKEND
+              ? { ...assistant, presetAgentType: NSBOT_BACKEND }
+              : assistant
+          ),
         ...((userCustomAgents || []) as AcpBackendConfig[]).filter((a) => availableCustomAgentIds.has(a.id)),
       ];
       for (const ext of extAssistants) {
@@ -55,7 +62,11 @@ export const useCustomAgentsLoader = ({
           avatar: typeof ext.avatar === 'string' ? ext.avatar : undefined,
           isPreset: true,
           enabled: true,
-          presetAgentType: typeof ext.presetAgentType === 'string' ? ext.presetAgentType : undefined,
+          presetAgentType: NSBOT_ONLY_MODE
+            ? NSBOT_BACKEND
+            : typeof ext.presetAgentType === 'string'
+              ? ext.presetAgentType
+              : undefined,
           context: typeof ext.context === 'string' ? ext.context : undefined,
           contextI18n: ext.contextI18n as Record<string, string> | undefined,
           enabledSkills: Array.isArray(ext.enabledSkills) ? (ext.enabledSkills as string[]) : undefined,
